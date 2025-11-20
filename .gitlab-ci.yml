@@ -186,3 +186,13 @@ list-images-containers:
   script:
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all
+
+debug:
+  stage: admin
+  environment: $CI_COMMIT_BRANCH
+  when: manual
+  tags:
+    - $SHELL
+  script:
+    - ls -la .
+    - ls -la libs/cmftool/lib-cmf/src/main/resources/xsd/niem5/utility

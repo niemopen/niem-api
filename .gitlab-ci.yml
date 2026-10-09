@@ -8,6 +8,8 @@ stages:
 
 workflow:
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
@@ -15,6 +17,7 @@ workflow:
     - when: never
 
 variables:
+  GIT_SUBMODULE_STRATEGY: recursive
   PROFILE: $CI_COMMIT_BRANCH
   CONTAINER: $IMAGE-$PROFILE
   IMAGE_FULL_NAME: $ARTIFACTORY_URL/$ARTIFACTORY_REPO/$IMAGE:$PROFILE
@@ -29,10 +32,6 @@ build-jar-image:
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
     - if: '$CI_COMMIT_BRANCH == "dev"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: never
-  before_script:
-    - git submodule update --init --remote --recursive
   script:
     - ./gradlew bootJar
 
@@ -44,29 +43,33 @@ build-jar-image:
 unit-tests:
   stage: test
   environment: $CI_COMMIT_BRANCH
-  when: manual
   tags:
     - $SHELL
-  allow_failure: true
+  rules:
+    - if: '$SKIP_TESTS == "true"'
+      when: never
+    - when: on_success
   script:
-    - ./gradlew test
+    - ./gradlew test --no-daemon --console=plain
   artifacts:
+    when: always
     reports:
       junit: '**/build/test-results/**/TEST-*.xml'
 
 checkstyle:
   stage: test
-  environment: $CI_COMMIT_BRANCH
-  when: manual
   tags:
     - $SHELL
-  allow_failure: true
+  rules:
+    - if: '$SKIP_TESTS == "true"'
+      when: never
+    - when: on_success
   script:
-    - ./gradlew checkstyleMain
+    - ./gradlew checkstyleMain checkstyleTest --no-daemon --console=plain
   artifacts:
-    reports:
-      codequality:
-        - '**/build/reports/checkstyle/main.html'
+    when: always
+    paths:
+      - '**/build/reports/checkstyle/'
 
 artifactory:
   stage: publish
@@ -77,8 +80,6 @@ artifactory:
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: never
   before_script:
     - podman login -u $ARTIFACTORY_USER --password $ARTIFACTORY_TOKEN_GTRI $ARTIFACTORY_URL_GTRI
     - podman pull $ARTIFACTORY_URL_GTRI/$JDK_21_REPO_IMAGE
@@ -101,20 +102,18 @@ deploy:
   tags:
     - $SHELL
   rules:
-    - if: '$CI_COMMIT_BRANCH == "staging"'
-    - if: '$CI_COMMIT_BRANCH == "prod"'
-    - if: '$CI_COMMIT_BRANCH == "mep"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: never
+    - if: >
+        ($CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "prod" || $CI_COMMIT_BRANCH == "mep")
+      when: always
   before_script:
     - echo $IMAGE_FULL_NAME
-    - echo $POSTGRES_URL
-    - podman --remote -c $SERVER rm -f $CONTAINER
     - podman --remote -c $SERVER login -u $ARTIFACTORY_USER --password $ARTIFACTORY_TOKEN
           $ARTIFACTORY_URL
-  script:
     - podman --remote -c $SERVER pull $IMAGE_FULL_NAME
+    - podman --remote -c $SERVER rm -f $CONTAINER
+  script:
     - podman --remote -c $SERVER run
+          --restart=unless-stopped
           --authfile=$AUTH_FILE
           --log-level=debug -d -p $PORT:8080
           --name $CONTAINER
@@ -130,21 +129,49 @@ deploy:
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all
 
+deploy-from-local-image:
+  stage: deploy
+  environment: $CI_COMMIT_BRANCH
+  needs: []
+  dependencies: []
+  when: manual
+  tags:
+    - $SHELL
+  before_script:
+    - echo $IMAGE_FULL_NAME
+    - podman --remote -c $SERVER image inspect $IMAGE_FULL_NAME
+    - podman --remote -c $SERVER rm -f $CONTAINER || true
+  script:
+    - podman --remote -c $SERVER run
+          --restart=unless-stopped
+          --log-level=debug -d -p $PORT:8080
+          --name $CONTAINER
+          -e "SPRING_PROFILES_ACTIVE=${PROFILE}"
+          -e "SPRING_DATASOURCE_URL=${POSTGRES_URL}"
+          -e "SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}"
+          -e "SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}"
+          -v ${VOLUME_1}
+          -v ${VOLUME_2}
+          $IMAGE_FULL_NAME
+  after_script:
+    - sleep 10
+    - podman --remote -c $SERVER image ls
+    - podman --remote -c $SERVER container ls --all
+
 .restart-template:
   stage: deploy
   environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  needs: []
   tags:
     - $SHELL
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "staging"'
-    - if: '$CI_COMMIT_BRANCH == "prod"'
-    - if: '$CI_COMMIT_BRANCH == "mep"'
   before_script:
     - echo "$CONTAINER"
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all --ns
   script:
-    - podman --remote -c $SERVER restart $CONTAINER
+    - podman --remote -c $SERVER stop $CONTAINER
+    - podman --remote -c $SERVER start $CONTAINER
   after_script:
     - podman --remote -c $SERVER container ls --all
 
@@ -152,30 +179,25 @@ restart-manual:
   extends: .restart-template
   when: manual
 
-restart-scheduled:
-  extends: .restart-template
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: always
-    - when: never
-
-view-log:
+log:
   stage: admin
   environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  needs: []
   tags:
     - $SHELL
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      when: never
   script:
-    - podman --remote -c $SERVER logs $CONTAINER
+    - podman --remote -c $SERVER logs --tail 1000 $CONTAINER
 
-list-images-containers:
+status:
   stage: admin
   environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  needs: []
   when: manual
   tags:
     - $SHELL
@@ -186,13 +208,5 @@ list-images-containers:
   script:
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all
-
-debug:
-  stage: admin
-  environment: $CI_COMMIT_BRANCH
-  when: manual
-  tags:
-    - $SHELL
-  script:
-    - ls -la .
-    - ls -la libs/cmftool/lib-cmf/src/main/resources/xsd/niem5/utility
+    - podman --remote -c $SERVER container inspect $CONTAINER
+    - podman --remote -c $SERVER system df

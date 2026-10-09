@@ -1,6 +1,8 @@
 
 app:
   baseUrl: http://localhost:8080/v2
+  search:
+    index-on-startup: false
 
 spring:
   datasource:

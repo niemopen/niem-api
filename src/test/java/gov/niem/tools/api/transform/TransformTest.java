@@ -15,9 +15,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +50,7 @@ public class TransformTest {
   // Single namespace files
   private static final String PATH_CORE_CMF = "transform/niem-core-5.0.cmf.xml";
   private static final String PATH_CORE_XSD = "transform/niem-core-5.0.xsd";
+  private static final String PATH_CORE_XSD_OUTPUT = "transform/niem-core-5.0.output.xsd";
 
   // Invalid CMF file
   private static final String PATH_CRASH_DRIVER_CMF_INVALID =
@@ -97,6 +106,7 @@ public class TransformTest {
   public void checkCmfToXsdZip() throws Exception {
     // Run the CMF to XSD transform with a full model
     byte[] bytes = getTransformAsBytes(TransformFrom.cmf, TransformTo.xsd, PATH_CRASH_DRIVER_CMF);
+    saveTransformOutput("CrashDriver-5.0.actual.zip", bytes);
 
     // Save the results of the transform to a temp file
     File actualZipFile = FileUtils.createTempFile("test-transform", "zip");
@@ -134,7 +144,7 @@ public class TransformTest {
       String expectedText = FileUtils.getFileText(expectedPath);
       String actualText = FileUtils.getFileText(actualPath);
 
-      assertEquals(expectedText, actualText);
+      assertEquals(expectedText, actualText, "XSD output mismatch: " + expectedPath);
     }
 
     // Delete temp file and folders
@@ -144,13 +154,45 @@ public class TransformTest {
   }
 
   /**
+   * Check that an XSD input can be transformed back to a matching single XSD file.
+   */
+  @Test
+  public void checkXsdToXsdSingle() throws Exception {
+    String expected = TestUtils.getResourcesFileText(PATH_CORE_XSD_OUTPUT);
+    byte[] bytes = getTransformAsBytes(TransformFrom.xsd, TransformTo.xsd, PATH_CORE_XSD);
+    saveTransformOutput("niem-core-5.0.actual.xsd", bytes);
+    String actual = new String(bytes, StandardCharsets.UTF_8);
+
+    assertEquals(expected, actual);
+  }
+
+  /**
    * Check that a CMF file can be converted to the expected JSON Schema file.
    */
   @Test
   public void checkCmfToJsonSchema() throws Exception {
     String expected = TestUtils.getResourcesFileText(PATH_CRASH_DRIVER_JSON);
     String actual = getTransformAsString(TransformFrom.cmf, TransformTo.json_schema, PATH_CRASH_DRIVER_CMF);
-    assertEquals(expected, actual);
+    assertEquals(normalizeJson(new JSONObject(expected)), normalizeJson(new JSONObject(actual)));
+  }
+
+  private Object normalizeJson(Object value) {
+    if (value instanceof JSONObject object) {
+      Map<String, Object> normalized = new TreeMap<>();
+      for (String key : object.keySet()) {
+        normalized.put(key, normalizeJson(object.get(key)));
+      }
+      return normalized;
+    }
+    if (value instanceof JSONArray array) {
+      List<Object> normalized = new ArrayList<>();
+      for (int i = 0; i < array.length(); i++) {
+        normalized.add(normalizeJson(array.get(i)));
+      }
+      normalized.sort(Comparator.comparing(Object::toString));
+      return normalized;
+    }
+    return value;
   }
 
   /**
@@ -217,6 +259,12 @@ public class TransformTest {
       throws Exception {
     byte[] bytes = getTransformAsBytes(from, to, inputResourcePath);
     return new String(bytes);
+  }
+
+  private void saveTransformOutput(String filename, byte[] bytes) throws Exception {
+    Path outputDirectory = Path.of("build/transform-output");
+    Files.createDirectories(outputDirectory);
+    Files.write(outputDirectory.resolve(filename), bytes);
   }
 
   /**

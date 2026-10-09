@@ -1,11 +1,13 @@
 
 app:
   baseUrl: http://localhost:8080/v2
+  search:
+    index-on-startup: false
   cmf:
-    version: 1.0
+    version: 1.0.0
     uri: https://docs.oasis-open.org/niemopen/ns/specification/cmf/1.0/
   cmftool:
-    version: 1.0
+    version: 1.1.0
   draft: ${project.ext.draft?:PENDING_BUILD}
 
 logging:

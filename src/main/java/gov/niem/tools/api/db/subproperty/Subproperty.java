@@ -341,7 +341,7 @@ public class Subproperty extends BaseNamespaceEntity<Subproperty>
     if (type.getPattern() == Type.Pattern.augmentation) {
       AugmentRecord augmentRecord = new AugmentRecord();
       augmentRecord.setClassType(type.toCmfClassType());
-      augmentRecord.setIndex(this.sequence + "");
+      augmentRecord.setIndex(this.sequence);
       propertyAssociation = augmentRecord;
     }
 

@@ -19,18 +19,37 @@ application {
 }
 
 java {
-  sourceCompatibility = JavaVersion.VERSION_21
+  sourceCompatibility = JavaVersion.VERSION_25
   toolchain {
-    languageVersion = JavaLanguageVersion.of(21)
+    languageVersion = JavaLanguageVersion.of(25)
   }
+}
+
+lombok {
+  version = '1.18.40'
 }
 
 subprojects {
   apply plugin: 'java'
+
+  dependencies {
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
+  }
+
   java {
     toolchain {
-      languageVersion = JavaLanguageVersion.of(21)
+      languageVersion = JavaLanguageVersion.of(25)
     }
+  }
+
+  tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+  }
+
+  tasks.withType(org.gradle.api.tasks.javadoc.Javadoc).configureEach {
+    enabled = false
   }
 }
 
@@ -162,6 +181,7 @@ checkstyleTest {
 javadoc {
   source = sourceSets.main.allJava
   options.tags = ["todo", "example"]
+  options.addBooleanOption('notimestamp', true)
   options.addStringOption('Xdoclint:missing', '-quiet')
   // options.addStringOption('Xdoclint:none', '-quiet')
   options.destinationDirectory = file("/docs/javadoc")
@@ -185,7 +205,8 @@ openApi {
   apiDocsUrl.set("http://localhost:8080/v2/api-docs")
   customBootRun {
     args.set([
-      '--spring.profiles.active=openapi'
+      '--spring.profiles.active=openapi',
+      "--spring.config.import=optional:file:${project.projectDir}/.env[.properties]"
     ])
   }
 }

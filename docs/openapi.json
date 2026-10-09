@@ -7,7 +7,7 @@
     },
     "description": "Community support for common NIEM tool functionality to browse and search the model, build and migrate subsets, and check conformance",
     "title": "NIEM API 2.0",
-    "version": "2.0-alpha08.1"
+    "version": "2.0-alpha09-SNAPSHOT"
   },
   "servers": [
     {
@@ -6463,6 +6463,9 @@
           "definition": {
             "type": "string"
           },
+          "deprecated": {
+            "type": "boolean"
+          },
           "isCurrent": {
             "type": "boolean"
           },
@@ -6671,6 +6674,9 @@
             "description": "A definition that describes a namespace.",
             "example": "NIEM Core."
           },
+          "deprecated": {
+            "type": "boolean"
+          },
           "draft": {
             "type": "string",
             "description": "A draft version of a namespace. NIEM conventions are to use the value \"1\"\n for a namespace that has reached release candidate status or has been\n published.",
@@ -6842,6 +6848,9 @@
             "type": "string",
             "description": "A definition describing a property or type.",
             "example": "A first name of a person."
+          },
+          "deprecated": {
+            "type": "boolean"
           },
           "exampleContent": {
             "type": "string"
@@ -7379,6 +7388,9 @@
           "definition": {
             "type": "string"
           },
+          "deprecated": {
+            "type": "boolean"
+          },
           "isCurrent": {
             "type": "boolean"
           },
@@ -7494,6 +7506,9 @@
             "type": "string",
             "description": "A definition describing a property or type.",
             "example": "A first name of a person."
+          },
+          "deprecated": {
+            "type": "boolean"
           },
           "derivation": {
             "type": "string",
@@ -7639,6 +7654,9 @@
             "description": "A list of one or more URIs that each represents an IEPD class to which the\n IEPD claims conformance.",
             "example": "http://reference.niem.gov/niem/specification/model-package-description/5.0/#IEPD"
           },
+          "current": {
+            "type": "boolean"
+          },
           "description": {
             "type": "string",
             "description": "A description of the main content or changes in a version."
@@ -7688,6 +7706,9 @@
           "niemVersionNumber": {
             "type": "string",
             "description": "Gets the NIEM version number compatible with this version of the model."
+          },
+          "published": {
+            "type": "boolean"
           },
           "revised": {
             "type": "string",

@@ -27,6 +27,7 @@ import org.hibernate.search.mapper.orm.session.SearchSession;
 import org.hibernate.search.mapper.pojo.massindexing.MassIndexingMonitor;
 import org.hibernate.search.mapper.pojo.massindexing.impl.PojoMassIndexingLoggingMonitor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -44,15 +45,31 @@ public class SearchService {
   @Autowired
   ServiceHub hub;
 
+  @Value("${app.search.index-on-startup:false}")
+  private boolean indexOnStartup;
+
   public static final Integer LIMIT_DEFAULT = 100;
 
   /**
    * Initialize database indexes.  Must be run after application is restarted or
    * searches will return empty results.
    */
-  @SneakyThrows
   @Transactional
   @EventListener(ApplicationReadyEvent.class)
+  public void indexOnApplicationReady() throws Exception {
+    if (!indexOnStartup) {
+      log.info("Startup index initialization is disabled");
+      return;
+    }
+
+    this.runIndexer();
+  }
+
+  /**
+   * Initialize database indexes immediately.
+   */
+  @SneakyThrows
+  @Transactional
   public void runIndexer() {
     log.info("Initializing indexes...");
     MassIndexingMonitor monitor = new PojoMassIndexingLoggingMonitor(10000);

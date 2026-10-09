@@ -87,7 +87,7 @@ The application leverages the CMF tool to transform supported representations of
 
 Inputs:
 
-- [x] CMF 1.0-beta.1
+- [x] CMF 1.0.0
 - [x] NIEM XML Schemas (XSD), beginning with NDR version 3.0
 - [ ] SSGT wantlist (to support users migrating from the SSGT, especially for NIEM 1.0 - 2.1)
 
@@ -122,7 +122,7 @@ Migration issues will need to be resolved manually.
 
 - [x] **XSD** - Validate a set of XML Schemas.
 
-- [x] **CMF** - Validate a CMF XML file (v1.0-beta.1) against the CMF schemas.
+- [x] **CMF** - Validate a CMF XML file (v1.0.0) against the CMF schemas.
 
 - [x] **XML catalog** - Validate a XML catalog against the OASIS eXML catalog schema.
 
@@ -181,6 +181,25 @@ Run the application:
 ```sh
 ./gradlew bootRun
 ```
+
+### Search index startup
+
+Startup indexing is controlled by `app.search.index-on-startup`. Development and test profiles disable automatic indexing to avoid sharing a Lucene index between application contexts. Staging and production enable it. The search controller can still trigger `SearchService.runIndexer()` explicitly when a rebuild is required.
+
+### Compare XSD transform output
+
+`TransformTest` preserves generated XSD output under `build/transform-output`:
+
+- `CrashDriver-5.0.actual.zip` contains the actual multi-file CMF-to-XSD output.
+- `niem-core-5.0.actual.xsd` contains the actual single-XSD output.
+
+Run the focused tests first:
+
+```text
+./gradlew :test --tests "gov.niem.tools.api.transform.TransformTest"
+```
+
+Unzip the expected and actual ZIP files into separate directories, then compare them with `git diff --no-index`. The expected ZIP is `src/test/resources/transform/CrashDriver-5.0.zip`; the single-file expected output is `src/test/resources/transform/niem-core-5.0.output.xsd`.
 
 **Build a new version of the application:**
 
@@ -299,8 +318,9 @@ A separate database schema (`test`) is used for testing purposes.
 
 ### CMF Tool
 
-- Run `git submodule update --remote --recursive`.
-- Update `app.cmftool` properties in `application.yaml`.
+- Run `git submodule update --init --recursive` to use the pinned CMFTool and CMF commits.
+- Update `app.cmf` and `app.cmftool` properties in `application.yaml` when changing versions.
+- Do not use `--remote` for normal builds; update submodules intentionally and review the resulting gitlink changes.
 
 If the version of CMF has changed during an upgrade to the CMF Tool:
 

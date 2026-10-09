@@ -1,4 +1,4 @@
 [submodule "libs/cmftool"]
 	path = libs/cmftool
-	url = https://github.com/cdmgtri/cmftool.git
+	url = https://github.com/niemopen/cmftool.git
 	branch = main

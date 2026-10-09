@@ -294,7 +294,7 @@ public class MigrationService {
     // Migrate subproperties
     if (oldCmfClassType != null) {
       ClassType newCmfClassType = newCmf.qnToClassType(newType.getQname());
-      for (PropertyAssociation oldPropertyAssociation : oldCmfClassType.propL()) {
+      for (PropertyAssociation oldPropertyAssociation : oldCmfClassType.propAssocL()) {
         this.migrateSubproperty(oldVersion, oldType, oldPropertyAssociation, newCmfClassType, test);
       }
     }

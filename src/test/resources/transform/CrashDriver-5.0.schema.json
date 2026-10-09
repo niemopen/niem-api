@@ -1,718 +1,952 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
-  "@context": {
-    "aamva_d20": "http://release.niem.gov/niem/codes/aamva_d20/5.0/",
-    "exch": "http://training.niem.gov/CrashDriver/1.0/",
-    "ext": "http://training.niem.gov/CrashDriver/1.0/extension",
-    "j": "http://release.niem.gov/niem/domains/jxdm/7.0/",
-    "nc": "http://release.niem.gov/niem/niem-core/5.0/",
-    "xs": "http://www.w3.org/2001/XMLSchema"
-  },
+  "required": [ "@context" ],
   "properties": {
-    "nc:Person": {
-      "description": "A human being.",
-      "$ref": "#/definitions/nc:PersonType",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/nc:PersonType"
-      }
-    },
-    "nc:PersonGivenName": {
-      "description": "A first name of a person.",
-      "$ref": "#/definitions/nc:PersonNameTextType"
-    },
-    "j:Charge": {
-      "description": "A formal allegation that a specific person has committed a specific offense.",
-      "$ref": "#/definitions/j:ChargeType",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/j:ChargeType"
-      }
-    },
-    "nc:ContactEmailID": {
-      "description": "An electronic mailing address by which a person or organization may be contacted.",
-      "type": "string"
-    },
-    "nc:ContactInformation": {
-      "description": "A set of details about how to contact a person or an organization.",
-      "anyOf": [
-        {
-          "$ref": "#/definitions/nc:ContactInformationType"
-        },
+    "exch:CrashDriverInfo": {
+      "description": "A collection of information about the driver of a vehicle in a crash.",
+      "oneOf": [
+        { "$ref": "#/definitions/exch:CrashDriverInfoType" },
         {
           "type": "array",
-          "items": {
-            "$ref": "#/definitions/nc:ContactInformationType"
-          }
-        }
-      ]
-    },
-    "j:CriminalInformationIndicator": {
-      "description": "True if the information specified is classified as criminal information; false if it is not classified as criminal information.",
-      "type": "boolean"
-    },
-    "nc:LongitudeSecondValue": {
-      "description": "A longitude value that specifies a second of a minute. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
-      "$ref": "#/definitions/nc:AngularSecondType"
-    },
-    "j:PersonChargeAssociation": {
-      "description": "An association between a person and a charge issued to that person.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/j:PersonChargeAssociationType"
-      }
-    },
-    "nc:PersonBirthDate": {
-      "description": "A date a person was born.",
-      "$ref": "#/definitions/nc:DateType"
-    },
-    "ext:PrivacyCode": {
-      "description": "A code representing a kind of property.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/ext:PrivacyCodeType"
-      },
-      "maxItems": 2
-    },
-    "j:DriverLicense": {
-      "description": "A license issued to a person granting driving privileges.",
-      "$ref": "#/definitions/j:DriverLicenseType"
-    },
-    "j:CrashVehicle": {
-      "description": "A motor vehicle involved in a traffic accident.",
-      "$ref": "#/definitions/j:CrashVehicleType"
-    },
-    "j:CrashPassenger": {
-      "description": "A motor vehicle passenger involved in a traffic accident.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/j:CrashPassengerType"
-      }
-    },
-    "j:JuvenileAsAdultIndicator": {
-      "description": "True if a juvenile is to be processed as an adult; false otherwise.",
-      "type": "boolean"
-    },
-    "nc:IdentificationID": {
-      "description": "An identifier.",
-      "type": "string"
-    },
-    "nc:personNameCommentText": {
-      "description": "A comment about a kind of name for a person.",
-      "type": "string"
-    },
-    "nc:Location2DGeospatialCoordinate": {
-      "description": "A location identified by a latitude and longitude.",
-      "$ref": "#/definitions/nc:Location2DGeospatialCoordinateType"
-    },
-    "nc:PersonMiddleName": {
-      "description": "A middle name of a person.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/nc:PersonNameTextType"
-      }
-    },
-    "j:InjurySeverityCode": {
-      "description": "A severity of an injury received by a person, such as in a traffic accident or crash.",
-      "$ref": "#/definitions/aamva_d20:AccidentSeverityCodeType"
-    },
-    "j:Metadata": {
-      "description": "Information that further qualifies the kind of data represented.",
-      "$ref": "#/definitions/j:MetadataType"
-    },
-    "j:CrashPersonInjury": {
-      "description": "An injury received by a person involved in a traffic accident.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/nc:InjuryType"
-      }
-    },
-    "nc:GeographicCoordinateLongitude": {
-      "description": "A measurement of the angular distance between a point on the Earth and the Prime Meridian.",
-      "$ref": "#/definitions/nc:LongitudeCoordinateType"
-    },
-    "nc:RoleOfPerson": {
-      "description": "A person of whom the role object is a function.",
-      "anyOf": [
-        {
-          "$ref": "#/definitions/nc:PersonType"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/nc:PersonType"
-          }
+          "items": { "$ref": "#/definitions/exch:CrashDriverInfoType" }
         }
       ]
     },
     "ext:PersonDefenestrationIndicator": {
       "description": "True if this person was thrown through a window; false otherwise.",
-      "type": "boolean"
+      "oneOf": [
+        { "$ref": "#/definitions/xs:boolean" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:boolean" }
+        }
+      ]
     },
-    "nc:PersonName": {
-      "description": "A combination of names and/or titles by which a person is known.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/nc:PersonNameType"
-      }
+    "ext:PrivacyCode": {
+      "description": "A code representing a kind of property.",
+      "oneOf": [
+        { "$ref": "#/definitions/ext:PrivacyCodeType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ext:PrivacyCodeType" }
+        }
+      ]
+    },
+    "ext:PrivacyMetadata": {
+      "description": "Metadata about Privacy.",
+      "oneOf": [
+        { "$ref": "#/definitions/ext:PrivacyMetadataType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ext:PrivacyMetadataType" }
+        }
+      ]
+    },
+    "j:Charge": {
+      "description": "A formal allegation that a specific person has committed a specific offense.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:ChargeType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:ChargeType" }
+        }
+      ]
     },
     "j:ChargeDescriptionText": {
       "description": "A plain language description of a charge.",
-      "$ref": "#/definitions/nc:TextType"
+      "oneOf": [
+        { "$ref": "#/definitions/nc:TextType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:TextType" }
+        }
+      ]
     },
-    "nc:LongitudeMinuteValue": {
-      "description": "A longitude value that specifies a minute of a degree. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
-      "$ref": "#/definitions/nc:AngularMinuteType"
-    },
-    "j:DriverLicenseCardIdentification": {
-      "description": "An identification that is affixed to the raw materials (card stock, laminate, etc.) used in producing driver licenses and ID cards. The numbers are issued by the material\u0027s manufacturer and provide a unique reference to a card within a jurisdiction.",
-      "$ref": "#/definitions/nc:IdentificationType"
-    },
-    "nc:Location": {
-      "description": "A geospatial location.",
-      "$ref": "#/definitions/nc:LocationType"
+    "j:ChargeFelonyIndicator": {
+      "description": "True if a charge refers to a felony offense; false otherwise.",
+      "oneOf": [
+        { "$ref": "#/definitions/xs:boolean" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:boolean" }
+        }
+      ]
     },
     "j:Crash": {
       "description": "A traffic accident.",
-      "$ref": "#/definitions/j:CrashType"
-    },
-    "nc:LatitudeDegreeValue": {
-      "description": "A value that specifies the degree of a latitude. The value comes from a restricted range between -90 (inclusive) and +90 (inclusive).",
-      "$ref": "#/definitions/nc:LatitudeDegreeType"
-    },
-    "nc:InjuryDescriptionText": {
-      "description": "A description of an injury.",
-      "$ref": "#/definitions/nc:TextType"
-    },
-    "exch:CrashDriverInfo": {
-      "description": "A collection of information about the driver of a vehicle in a crash.",
-      "anyOf": [
-        {
-          "$ref": "#/definitions/exch:CrashDriverInfoType"
-        },
+      "oneOf": [
+        { "$ref": "#/definitions/j:CrashType" },
         {
           "type": "array",
-          "items": {
-            "$ref": "#/definitions/exch:CrashDriverInfoType"
-          }
+          "items": { "$ref": "#/definitions/j:CrashType" }
+        }
+      ]
+    },
+    "j:CrashDriver": {
+      "description": "A motor vehicle driver involved into a traffic accident.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:CrashDriverType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:CrashDriverType" }
+        }
+      ]
+    },
+    "j:CrashPassenger": {
+      "description": "A motor vehicle passenger involved in a traffic accident.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:CrashPassengerType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:CrashPassengerType" }
+        }
+      ]
+    },
+    "j:CrashPerson": {
+      "description": "A person involved in a traffic accident.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:CrashPersonType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:CrashPersonType" }
+        }
+      ]
+    },
+    "j:CrashPersonInjury": {
+      "description": "An injury received by a person involved in a traffic accident.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:InjuryType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:InjuryType" }
+        }
+      ]
+    },
+    "j:CrashVehicle": {
+      "description": "A motor vehicle involved in a traffic accident.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:CrashVehicleType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:CrashVehicleType" }
+        }
+      ]
+    },
+    "j:CriminalInformationIndicator": {
+      "description": "True if the information specified is classified as criminal information; false if it is not classified as criminal information.",
+      "oneOf": [
+        { "$ref": "#/definitions/xs:boolean" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:boolean" }
+        }
+      ]
+    },
+    "j:DriverLicense": {
+      "description": "A license issued to a person granting driving privileges.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:DriverLicenseType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:DriverLicenseType" }
+        }
+      ]
+    },
+    "j:DriverLicenseCardIdentification": {
+      "description": "An identification that is affixed to the raw materials (card stock, laminate, etc.) used in producing driver licenses and ID cards. The numbers are issued by the material's manufacturer and provide a unique reference to a card within a jurisdiction.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:IdentificationType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:IdentificationType" }
+        }
+      ]
+    },
+    "j:InjurySeverityCode": {
+      "description": "A severity of an injury received by a person, such as in a traffic accident or crash.",
+      "oneOf": [
+        { "$ref": "#/definitions/aamva_d20:AccidentSeverityCodeType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/aamva_d20:AccidentSeverityCodeType" }
         }
       ]
     },
     "j:IntelligenceInformationIndicator": {
       "description": "True if the information specified is intelligence information; false otherwise.",
-      "type": "boolean"
-    },
-    "nc:Date": {
-      "description": "A full date.",
-      "type": "string",
-      "format": "date-time"
-    },
-    "nc:LongitudeDegreeValue": {
-      "description": "A value that specifies the degree of a longitude. The value comes from a restricted range between -180 (inclusive) and +180 (inclusive).",
-      "$ref": "#/definitions/nc:LongitudeDegreeType"
-    },
-    "nc:GeographicCoordinateLatitude": {
-      "description": "A measurement of the angular distance between a point on the Earth and the Equator.",
-      "$ref": "#/definitions/nc:LatitudeCoordinateType"
-    },
-    "j:CrashDriver": {
-      "description": "A motor vehicle driver involved into a traffic accident.",
-      "$ref": "#/definitions/j:CrashDriverType"
-    },
-    "nc:InjurySeverityText": {
-      "description": "A severity of an injury received by a person, such as in a traffic accident or crash.",
-      "$ref": "#/definitions/nc:TextType"
-    },
-    "ext:PrivacyMetadata": {
-      "description": "Metadata about Privacy.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/ext:PrivacyMetadataType"
-      }
-    },
-    "nc:LatitudeSecondValue": {
-      "description": "A latitude value that specifies a second of a minute. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
-      "$ref": "#/definitions/nc:AngularSecondType"
-    },
-    "j:CrashPerson": {
-      "description": "A person involved in a traffic accident.",
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/j:CrashPersonType"
-      }
-    },
-    "j:ChargeFelonyIndicator": {
-      "description": "True if a charge refers to a felony offense; false otherwise.",
-      "type": "boolean"
-    },
-    "nc:ActivityDate": {
-      "description": "A date of an activity.",
-      "$ref": "#/definitions/nc:DateType"
-    },
-    "nc:LatitudeMinuteValue": {
-      "description": "A latitude value that specifies a minute of a degree. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
-      "$ref": "#/definitions/nc:AngularMinuteType"
-    },
-    "nc:PersonSurName": {
-      "description": "A last name or family name of a person.",
-      "$ref": "#/definitions/nc:PersonNameTextType"
-    }
-  },
-  "definitions": {
-    "aamva_d20:AccidentSeverityCodeType": {
-      "pattern": "^\\S*$",
-      "description": "A data type for severity levels of an accident.",
-      "type": "string",
       "oneOf": [
+        { "$ref": "#/definitions/xs:boolean" },
         {
-          "const": "1",
-          "description": "Fatal Accident"
-        },
-        {
-          "const": "2",
-          "description": "Incapacitating Injury Accident"
-        },
-        {
-          "const": "3",
-          "description": "Non-incapacitating Evident Injury"
-        },
-        {
-          "const": "4",
-          "description": "Possible Injury Accident"
-        },
-        {
-          "const": "5",
-          "description": "Non-injury Accident"
-        },
-        {
-          "const": "9",
-          "description": "Unknown"
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:boolean" }
         }
       ]
     },
+    "j:JuvenileAsAdultIndicator": {
+      "description": "True if a juvenile is to be processed as an adult; false otherwise.",
+      "oneOf": [
+        { "$ref": "#/definitions/xs:boolean" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:boolean" }
+        }
+      ]
+    },
+    "j:Metadata": {
+      "description": "Information that further qualifies the kind of data represented.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:MetadataType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:MetadataType" }
+        }
+      ]
+    },
+    "j:PersonChargeAssociation": {
+      "description": "An association between a person and a charge issued to that person.",
+      "oneOf": [
+        { "$ref": "#/definitions/j:PersonChargeAssociationType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:PersonChargeAssociationType" }
+        }
+      ]
+    },
+    "nc:ActivityDate": {
+      "description": "A date of an activity.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:DateType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:DateType" }
+        }
+      ]
+    },
+    "nc:ContactEmailID": {
+      "description": "An electronic mailing address by which a person or organization may be contacted.",
+      "oneOf": [
+        { "$ref": "#/definitions/xs:string" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:string" }
+        }
+      ]
+    },
+    "nc:ContactInformation": {
+      "description": "A set of details about how to contact a person or an organization.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:ContactInformationType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:ContactInformationType" }
+        }
+      ]
+    },
+    "nc:Date": {
+      "description": "A full date.",
+      "oneOf": [
+        { "$ref": "#/definitions/xs:date" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:date" }
+        }
+      ]
+    },
+    "nc:GeographicCoordinateLatitude": {
+      "description": "A measurement of the angular distance between a point on the Earth and the Equator.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:LatitudeCoordinateType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:LatitudeCoordinateType" }
+        }
+      ]
+    },
+    "nc:GeographicCoordinateLongitude": {
+      "description": "A measurement of the angular distance between a point on the Earth and the Prime Meridian.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:LongitudeCoordinateType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:LongitudeCoordinateType" }
+        }
+      ]
+    },
+    "nc:IdentificationID": {
+      "description": "An identifier.",
+      "oneOf": [
+        { "$ref": "#/definitions/xs:string" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:string" }
+        }
+      ]
+    },
+    "nc:InjuryDescriptionText": {
+      "description": "A description of an injury.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:TextType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:TextType" }
+        }
+      ]
+    },
+    "nc:InjurySeverityText": {
+      "description": "A severity of an injury received by a person, such as in a traffic accident or crash.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:TextType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:TextType" }
+        }
+      ]
+    },
+    "nc:LatitudeDegreeValue": {
+      "description": "A value that specifies the degree of a latitude. The value comes from a restricted range between -90 (inclusive) and +90 (inclusive).",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:LatitudeDegreeType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:LatitudeDegreeType" }
+        }
+      ]
+    },
+    "nc:LatitudeMinuteValue": {
+      "description": "A latitude value that specifies a minute of a degree. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:AngularMinuteType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:AngularMinuteType" }
+        }
+      ]
+    },
+    "nc:LatitudeSecondValue": {
+      "description": "A latitude value that specifies a second of a minute. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:AngularSecondType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:AngularSecondType" }
+        }
+      ]
+    },
+    "nc:Location": {
+      "description": "A geospatial location.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:LocationType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:LocationType" }
+        }
+      ]
+    },
+    "nc:Location2DGeospatialCoordinate": {
+      "description": "A location identified by a latitude and longitude.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:Location2DGeospatialCoordinateType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:Location2DGeospatialCoordinateType" }
+        }
+      ]
+    },
+    "nc:LongitudeDegreeValue": {
+      "description": "A value that specifies the degree of a longitude. The value comes from a restricted range between -180 (inclusive) and +180 (inclusive).",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:LongitudeDegreeType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:LongitudeDegreeType" }
+        }
+      ]
+    },
+    "nc:LongitudeMinuteValue": {
+      "description": "A longitude value that specifies a minute of a degree. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:AngularMinuteType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:AngularMinuteType" }
+        }
+      ]
+    },
+    "nc:LongitudeSecondValue": {
+      "description": "A longitude value that specifies a second of a minute. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:AngularSecondType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:AngularSecondType" }
+        }
+      ]
+    },
+    "nc:Person": {
+      "description": "A human being.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:PersonType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonType" }
+        }
+      ]
+    },
+    "nc:PersonBirthDate": {
+      "description": "A date a person was born.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:DateType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:DateType" }
+        }
+      ]
+    },
+    "nc:PersonGivenName": {
+      "description": "A first name of a person.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:PersonNameTextType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonNameTextType" }
+        }
+      ]
+    },
+    "nc:PersonMiddleName": {
+      "description": "A middle name of a person.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:PersonNameTextType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonNameTextType" }
+        }
+      ]
+    },
+    "nc:PersonName": {
+      "description": "A combination of names and/or titles by which a person is known.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:PersonNameType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonNameType" }
+        }
+      ]
+    },
+    "nc:personNameCommentText": {
+      "description": "A comment about a kind of name for a person.",
+      "oneOf": [
+        { "$ref": "#/definitions/xs:string" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:string" }
+        }
+      ]
+    },
+    "nc:PersonSurName": {
+      "description": "A last name or family name of a person.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:PersonNameTextType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonNameTextType" }
+        }
+      ]
+    },
+    "nc:RoleOfPerson": {
+      "description": "A person of whom the role object is a function.",
+      "oneOf": [
+        { "$ref": "#/definitions/nc:PersonType" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonType" }
+        }
+      ]
+    },
+    "@context": {
+      "anyOf": [
+        { "type": "object" }
+      ]
+    }
+  },
+  "definitions": {
     "exch:CrashDriverInfoType": {
       "description": "A data type for a collection of information about the driver of a vehicle in a crash.",
       "type": "object",
       "properties": {
         "nc:Person": {
-          "$ref": "#/properties/nc:Person"
+          "description": "A human being.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonType" },
+          "minItems": 1
         },
         "j:Crash": {
-          "$ref": "#/properties/j:Crash"
+          "description": "A traffic accident.",
+          "$ref": "#/definitions/j:CrashType"
         },
         "j:PersonChargeAssociation": {
-          "$ref": "#/properties/j:PersonChargeAssociation"
+          "description": "An association between a person and a charge issued to that person.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:PersonChargeAssociationType" }
         },
         "j:Charge": {
-          "$ref": "#/properties/j:Charge"
+          "description": "A formal allegation that a specific person has committed a specific offense.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:ChargeType" }
         },
-        "j:Metadata": {
-          "$ref": "#/properties/j:Metadata"
-        },
-        "ext:PrivacyMetadata": {
-          "$ref": "#/properties/ext:PrivacyMetadata"
-        }
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:Person",
-        "j:Crash"
-      ]
-    },
-    "ext:PrivacyCodeType": {
-      "pattern": "^\\S*$",
-      "description": "A data type for a code representing a kind of property.",
-      "type": "string",
-      "oneOf": [
-        {
-          "const": "MEDICAL",
-          "description": "Medical Information"
-        },
-        {
-          "const": "PII",
-          "description": "Personally Identifiable Information"
-        }
-      ]
+      "required": [ "nc:Person", "j:Crash" ],
+      "additionalProperties": false
     },
     "ext:PrivacyMetadataType": {
       "description": "A data type for metadata about Privacy.",
       "type": "object",
       "properties": {
         "ext:PrivacyCode": {
-          "$ref": "#/properties/ext:PrivacyCode"
-        }
-      }
+          "description": "A code representing a kind of property.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/ext:PrivacyCodeType" },
+          "maxItems": 2
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
+      },
+      "additionalProperties": false
     },
     "j:ChargeType": {
       "description": "A data type for a formal allegation that a specific person has committed a specific offense.",
       "type": "object",
       "properties": {
         "j:ChargeDescriptionText": {
-          "$ref": "#/properties/j:ChargeDescriptionText"
+          "description": "A plain language description of a charge.",
+          "$ref": "#/definitions/nc:TextType"
         },
         "j:ChargeFelonyIndicator": {
-          "$ref": "#/properties/j:ChargeFelonyIndicator"
-        }
+          "description": "True if a charge refers to a felony offense; false otherwise.",
+          "$ref": "#/definitions/xs:boolean"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "j:ChargeDescriptionText"
-      ]
+      "required": [ "j:ChargeDescriptionText" ],
+      "additionalProperties": false
     },
     "j:CrashDriverType": {
       "description": "A data type for a motor vehicle driver involved in a traffic accident.",
       "type": "object",
       "properties": {
         "nc:RoleOfPerson": {
-          "$ref": "#/properties/nc:RoleOfPerson"
+          "description": "A person of whom the role object is a function.",
+          "$ref": "#/definitions/nc:PersonType"
         },
         "j:DriverLicense": {
-          "$ref": "#/properties/j:DriverLicense"
-        }
+          "description": "A license issued to a person granting driving privileges.",
+          "$ref": "#/definitions/j:DriverLicenseType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:RoleOfPerson"
-      ]
+      "required": [ "nc:RoleOfPerson" ],
+      "additionalProperties": false
     },
     "j:CrashPassengerType": {
       "description": "A data type for a motor vehicle passenger involved into a Traffic Accident.",
       "type": "object",
       "properties": {
         "nc:RoleOfPerson": {
-          "$ref": "#/properties/nc:RoleOfPerson"
-        }
+          "description": "A person of whom the role object is a function.",
+          "$ref": "#/definitions/nc:PersonType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:RoleOfPerson"
-      ]
+      "required": [ "nc:RoleOfPerson" ],
+      "additionalProperties": false
     },
     "j:CrashPersonType": {
       "description": "A data type for any person involved in a traffic accident.",
       "type": "object",
       "properties": {
         "nc:RoleOfPerson": {
-          "$ref": "#/properties/nc:RoleOfPerson"
+          "description": "A person of whom the role object is a function.",
+          "$ref": "#/definitions/nc:PersonType"
         },
         "j:CrashPersonInjury": {
-          "$ref": "#/properties/j:CrashPersonInjury"
-        }
+          "description": "An injury received by a person involved in a traffic accident.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:InjuryType" }
+        },
+        "ext:PersonDefenestrationIndicator": {
+          "description": "True if this person was thrown through a window; false otherwise.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:boolean" }
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:RoleOfPerson"
-      ]
+      "required": [ "nc:RoleOfPerson" ],
+      "additionalProperties": false
     },
     "j:CrashType": {
       "description": "A data type for a traffic accident.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/j:DrivingIncidentType"
+      "type": "object",
+      "properties": {
+        "nc:ActivityDate": {
+          "description": "A date of an activity.",
+          "$ref": "#/definitions/nc:DateType"
         },
-        {
-          "type": "object",
-          "properties": {
-            "j:CrashVehicle": {
-              "$ref": "#/properties/j:CrashVehicle"
-            },
-            "j:CrashPerson": {
-              "$ref": "#/properties/j:CrashPerson"
-            },
-            "nc:Location": {
-              "$ref": "#/properties/nc:Location"
-            }
-          },
-          "required": [
-            "j:CrashVehicle",
-            "nc:Location"
-          ]
-        }
-      ]
+        "j:CrashVehicle": {
+          "description": "A motor vehicle involved in a traffic accident.",
+          "$ref": "#/definitions/j:CrashVehicleType"
+        },
+        "j:CrashPerson": {
+          "description": "A person involved in a traffic accident.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:CrashPersonType" }
+        },
+        "nc:Location": {
+          "description": "A geospatial location.",
+          "$ref": "#/definitions/nc:LocationType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
+      },
+      "required": [ "nc:ActivityDate", "j:CrashVehicle", "nc:Location" ],
+      "additionalProperties": false
     },
     "j:CrashVehicleType": {
       "description": "A data type for a motor vehicle involved in a traffic accident.",
       "type": "object",
       "properties": {
         "j:CrashDriver": {
-          "$ref": "#/properties/j:CrashDriver"
+          "description": "A motor vehicle driver involved into a traffic accident.",
+          "$ref": "#/definitions/j:CrashDriverType"
         },
         "j:CrashPassenger": {
-          "$ref": "#/properties/j:CrashPassenger"
-        }
+          "description": "A motor vehicle passenger involved in a traffic accident.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/j:CrashPassengerType" }
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "j:CrashDriver"
-      ]
-    },
-    "j:DriverLicenseBaseType": {
-      "description": "A data type for an authorization issued to a driver granting driving privileges."
+      "required": [ "j:CrashDriver" ],
+      "additionalProperties": false
     },
     "j:DriverLicenseType": {
       "description": "A data type for a license issued to a person granting driving privileges.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/j:DriverLicenseBaseType"
+      "type": "object",
+      "properties": {
+        "j:DriverLicenseCardIdentification": {
+          "description": "An identification that is affixed to the raw materials (card stock, laminate, etc.) used in producing driver licenses and ID cards. The numbers are issued by the material's manufacturer and provide a unique reference to a card within a jurisdiction.",
+          "$ref": "#/definitions/nc:IdentificationType"
         },
-        {
-          "type": "object",
-          "properties": {
-            "j:DriverLicenseCardIdentification": {
-              "$ref": "#/properties/j:DriverLicenseCardIdentification"
-            }
-          },
-          "required": [
-            "j:DriverLicenseCardIdentification"
-          ]
-        }
-      ]
-    },
-    "j:DrivingIncidentType": {
-      "description": "A data type for details of an incident involving a vehicle.",
-      "$ref": "#/definitions/nc:IncidentType"
+        "nc:ContactInformation": {
+          "description": "A set of details about how to contact a person or an organization.",
+          "$ref": "#/definitions/nc:ContactInformationType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
+      },
+      "required": [ "j:DriverLicenseCardIdentification" ],
+      "additionalProperties": false
     },
     "j:MetadataType": {
       "description": "A data type for information that further qualifies the kind of data represented.",
       "type": "object",
       "properties": {
         "j:CriminalInformationIndicator": {
-          "$ref": "#/properties/j:CriminalInformationIndicator"
+          "description": "True if the information specified is classified as criminal information; false if it is not classified as criminal information.",
+          "$ref": "#/definitions/xs:boolean"
         },
         "j:IntelligenceInformationIndicator": {
-          "$ref": "#/properties/j:IntelligenceInformationIndicator"
-        }
-      }
+          "description": "True if the information specified is intelligence information; false otherwise.",
+          "$ref": "#/definitions/xs:boolean"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
+      },
+      "additionalProperties": false
     },
     "j:PersonChargeAssociationType": {
       "description": "A data type for an association between a person and a charge.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/nc:AssociationType"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "nc:Person": {
-              "$ref": "#/properties/nc:Person"
-            },
-            "j:Charge": {
-              "$ref": "#/properties/j:Charge"
-            },
-            "j:JuvenileAsAdultIndicator": {
-              "$ref": "#/properties/j:JuvenileAsAdultIndicator"
-            }
-          },
-          "required": [
-            "nc:Person",
-            "j:Charge"
-          ]
-        }
-      ]
-    },
-    "nc:ActivityType": {
-      "description": "A data type for a single or set of related actions, events, or process steps.",
       "type": "object",
       "properties": {
-        "nc:ActivityDate": {
-          "$ref": "#/properties/nc:ActivityDate"
-        }
+        "nc:Person": {
+          "description": "A human being.",
+          "$ref": "#/definitions/nc:PersonType"
+        },
+        "j:Charge": {
+          "description": "A formal allegation that a specific person has committed a specific offense.",
+          "$ref": "#/definitions/j:ChargeType"
+        },
+        "j:JuvenileAsAdultIndicator": {
+          "description": "True if a juvenile is to be processed as an adult; false otherwise.",
+          "$ref": "#/definitions/xs:boolean"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:ActivityDate"
-      ]
-    },
-    "nc:AngularMinuteType": {
-      "description": "A data type for a minute of a degree, with a restricted range of 0 (inclusive) to 60 (exclusive).",
-      "type": "number"
-    },
-    "nc:AngularSecondType": {
-      "description": "A data type for a second of a minute, with a restricted range of 0 (inclusive) to 60 (exclusive).",
-      "type": "number"
-    },
-    "nc:AssociationType": {
-      "description": "A data type for an association, connection, relationship, or involvement somehow linking people, things, and/or activities together."
+      "required": [ "nc:Person", "j:Charge" ],
+      "additionalProperties": false
     },
     "nc:ContactInformationType": {
       "description": "A data type for how to contact a person or an organization.",
       "type": "object",
       "properties": {
         "nc:ContactEmailID": {
-          "$ref": "#/properties/nc:ContactEmailID"
-        }
+          "description": "An electronic mailing address by which a person or organization may be contacted.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/xs:string" }
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:ContactEmailID"
-      ]
+      "anyOf": [
+        { "required": [ "nc:ContactEmailID" ] }
+      ],
+      "additionalProperties": false
     },
     "nc:DateType": {
       "description": "A data type for a calendar date.",
       "type": "object",
       "properties": {
         "nc:Date": {
-          "$ref": "#/properties/nc:Date"
-        }
+          "description": "A full date.",
+          "$ref": "#/definitions/xs:date"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:Date"
-      ]
+      "anyOf": [
+        { "required": [ "nc:Date" ] }
+      ],
+      "additionalProperties": false
     },
     "nc:IdentificationType": {
       "description": "A data type for a representation of an identity.",
       "type": "object",
       "properties": {
         "nc:IdentificationID": {
-          "$ref": "#/properties/nc:IdentificationID"
-        }
+          "description": "An identifier.",
+          "$ref": "#/definitions/xs:string"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:IdentificationID"
-      ]
-    },
-    "nc:IncidentType": {
-      "description": "A data type for an occurrence or an event that may require a response.",
-      "$ref": "#/definitions/nc:ActivityType"
+      "required": [ "nc:IdentificationID" ],
+      "additionalProperties": false
     },
     "nc:InjuryType": {
       "description": "A data type for a form of harm or damage sustained by a person.",
       "type": "object",
       "properties": {
         "nc:InjuryDescriptionText": {
-          "$ref": "#/properties/nc:InjuryDescriptionText"
-        },
-        "j:InjurySeverityCode": {
-          "$ref": "#/properties/j:InjurySeverityCode"
+          "description": "A description of an injury.",
+          "$ref": "#/definitions/nc:TextType"
         },
         "nc:InjurySeverityText": {
-          "$ref": "#/properties/nc:InjurySeverityText"
-        }
+          "description": "A severity of an injury received by a person, such as in a traffic accident or crash.",
+          "$ref": "#/definitions/nc:TextType"
+        },
+        "j:InjurySeverityCode": {
+          "description": "A severity of an injury received by a person, such as in a traffic accident or crash.",
+          "$ref": "#/definitions/aamva_d20:AccidentSeverityCodeType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:InjuryDescriptionText"
+      "anyOf": [
+        { "required": [ "nc:InjurySeverityText" ] },
+        { "required": [ "j:InjurySeverityCode" ] }
       ],
-      "allOf": [
-        {
-          "oneOf": [
-            {
-              "required": [
-                "j:InjurySeverityCode"
-              ]
-            },
-            {
-              "required": [
-                "nc:InjurySeverityText"
-              ]
-            }
-          ]
-        }
-      ]
+      "required": [ "nc:InjuryDescriptionText" ],
+      "additionalProperties": false
     },
     "nc:LatitudeCoordinateType": {
       "description": "A data type for a measurement of the angular distance between a point on the Earth and the Equator.",
       "type": "object",
       "properties": {
         "nc:LatitudeDegreeValue": {
-          "$ref": "#/properties/nc:LatitudeDegreeValue"
+          "description": "A value that specifies the degree of a latitude. The value comes from a restricted range between -90 (inclusive) and +90 (inclusive).",
+          "$ref": "#/definitions/nc:LatitudeDegreeType"
         },
         "nc:LatitudeMinuteValue": {
-          "$ref": "#/properties/nc:LatitudeMinuteValue"
+          "description": "A latitude value that specifies a minute of a degree. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+          "$ref": "#/definitions/nc:AngularMinuteType"
         },
         "nc:LatitudeSecondValue": {
-          "$ref": "#/properties/nc:LatitudeSecondValue"
-        }
+          "description": "A latitude value that specifies a second of a minute. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+          "$ref": "#/definitions/nc:AngularSecondType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:LatitudeDegreeValue"
-      ]
-    },
-    "nc:LatitudeDegreeType": {
-      "description": "A data type for a degree of latitude.",
-      "type": "number"
+      "required": [ "nc:LatitudeDegreeValue" ],
+      "additionalProperties": false
     },
     "nc:Location2DGeospatialCoordinateType": {
       "description": "A data type for a location identified by latitude and longitude.",
       "type": "object",
       "properties": {
         "nc:GeographicCoordinateLatitude": {
-          "$ref": "#/properties/nc:GeographicCoordinateLatitude"
+          "description": "A measurement of the angular distance between a point on the Earth and the Equator.",
+          "$ref": "#/definitions/nc:LatitudeCoordinateType"
         },
         "nc:GeographicCoordinateLongitude": {
-          "$ref": "#/properties/nc:GeographicCoordinateLongitude"
-        }
+          "description": "A measurement of the angular distance between a point on the Earth and the Prime Meridian.",
+          "$ref": "#/definitions/nc:LongitudeCoordinateType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:GeographicCoordinateLatitude",
-        "nc:GeographicCoordinateLongitude"
-      ]
+      "required": [ "nc:GeographicCoordinateLatitude", "nc:GeographicCoordinateLongitude" ],
+      "additionalProperties": false
     },
     "nc:LocationType": {
       "description": "A data type for geospatial location.",
       "type": "object",
       "properties": {
         "nc:Location2DGeospatialCoordinate": {
-          "$ref": "#/properties/nc:Location2DGeospatialCoordinate"
-        }
+          "description": "A location identified by a latitude and longitude.",
+          "$ref": "#/definitions/nc:Location2DGeospatialCoordinateType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:Location2DGeospatialCoordinate"
-      ]
+      "anyOf": [
+        { "required": [ "nc:Location2DGeospatialCoordinate" ] }
+      ],
+      "additionalProperties": false
     },
     "nc:LongitudeCoordinateType": {
       "description": "A data type for a measurement of the angular distance between a point on the Earth and the Prime Meridian.",
       "type": "object",
       "properties": {
         "nc:LongitudeDegreeValue": {
-          "$ref": "#/properties/nc:LongitudeDegreeValue"
+          "description": "A value that specifies the degree of a longitude. The value comes from a restricted range between -180 (inclusive) and +180 (inclusive).",
+          "$ref": "#/definitions/nc:LongitudeDegreeType"
         },
         "nc:LongitudeMinuteValue": {
-          "$ref": "#/properties/nc:LongitudeMinuteValue"
+          "description": "A longitude value that specifies a minute of a degree. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+          "$ref": "#/definitions/nc:AngularMinuteType"
         },
         "nc:LongitudeSecondValue": {
-          "$ref": "#/properties/nc:LongitudeSecondValue"
-        }
+          "description": "A longitude value that specifies a second of a minute. The value comes from a restricted range of 0 (inclusive) to 60 (exclusive).",
+          "$ref": "#/definitions/nc:AngularSecondType"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:LongitudeDegreeValue"
-      ]
-    },
-    "nc:LongitudeDegreeType": {
-      "description": "A data type for a degree of longitude.",
-      "type": "number"
-    },
-    "nc:PersonNameTextType": {
-      "description": "A data type for a name by which a person is known, referred, or addressed.",
-      "$ref": "#/definitions/nc:ProperNameTextType"
+      "required": [ "nc:LongitudeDegreeValue" ],
+      "additionalProperties": false
     },
     "nc:PersonNameType": {
       "description": "A data type for a combination of names and/or titles by which a person is known.",
       "type": "object",
       "properties": {
         "nc:PersonGivenName": {
-          "$ref": "#/properties/nc:PersonGivenName"
+          "description": "A first name of a person.",
+          "$ref": "#/definitions/nc:PersonNameTextType"
         },
         "nc:PersonMiddleName": {
-          "$ref": "#/properties/nc:PersonMiddleName"
+          "description": "A middle name of a person.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonNameTextType" }
         },
         "nc:PersonSurName": {
-          "$ref": "#/properties/nc:PersonSurName"
+          "description": "A last name or family name of a person.",
+          "$ref": "#/definitions/nc:PersonNameTextType"
         },
         "nc:personNameCommentText": {
-          "$ref": "#/properties/nc:personNameCommentText"
-        }
+          "description": "A comment about a kind of name for a person.",
+          "$ref": "#/definitions/xs:string"
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:PersonSurName"
-      ]
+      "required": [ "nc:PersonSurName" ],
+      "additionalProperties": false
     },
     "nc:PersonType": {
       "description": "A data type for a human being.",
       "type": "object",
       "properties": {
         "nc:PersonBirthDate": {
-          "$ref": "#/properties/nc:PersonBirthDate"
+          "description": "A date a person was born.",
+          "$ref": "#/definitions/nc:DateType"
         },
         "nc:PersonName": {
-          "$ref": "#/properties/nc:PersonName"
-        }
+          "description": "A combination of names and/or titles by which a person is known.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/nc:PersonNameType" },
+          "minItems": 1
+        },
+        "j:Metadata": { "$ref": "#/definitions/idObjectArray" },
+        "ext:PrivacyMetadata": { "$ref": "#/definitions/idObjectArray" }
       },
-      "required": [
-        "nc:PersonName"
+      "required": [ "nc:PersonName" ],
+      "additionalProperties": false
+    },
+    "aamva_d20:AccidentSeverityCodeType": {
+      "description": "A data type for severity levels of an accident.",
+      "allOf": [
+        { "$ref": "#/definitions/xs:token" },
+        { "enum": [ "1", "2", "3", "4", "5", "9" ] }
       ]
+    },
+    "ext:PrivacyCodeType": {
+      "description": "A data type for a code representing a kind of property.",
+      "allOf": [
+        { "$ref": "#/definitions/xs:token" },
+        { "enum": [ "MEDICAL", "PII" ] }
+      ]
+    },
+    "nc:AngularMinuteType": {
+      "description": "A data type for a minute of a degree, with a restricted range of 0 (inclusive) to 60 (exclusive).",
+      "allOf": [
+        { "$ref": "#/definitions/xs:decimal" },
+        {
+          "exclusiveMaximum": 60.0,
+          "minimum": 0.0
+        }
+      ]
+    },
+    "nc:AngularSecondType": {
+      "description": "A data type for a second of a minute, with a restricted range of 0 (inclusive) to 60 (exclusive).",
+      "allOf": [
+        { "$ref": "#/definitions/xs:decimal" },
+        {
+          "exclusiveMaximum": 60.0,
+          "minimum": 0.0
+        }
+      ]
+    },
+    "nc:LatitudeDegreeType": {
+      "description": "A data type for a degree of latitude.",
+      "allOf": [
+        { "$ref": "#/definitions/xs:decimal" },
+        {
+          "maximum": 90.0,
+          "minimum": -90.0
+        }
+      ]
+    },
+    "nc:LongitudeDegreeType": {
+      "description": "A data type for a degree of longitude.",
+      "allOf": [
+        { "$ref": "#/definitions/xs:decimal" },
+        {
+          "maximum": 180.0,
+          "minimum": -180.0
+        }
+      ]
+    },
+    "nc:PersonNameTextType": {
+      "description": "A data type for a name by which a person is known, referred, or addressed.",
+      "$ref": "#/definitions/nc:ProperNameTextType"
     },
     "nc:ProperNameTextType": {
       "description": "A data type for a word or phrase by which a person or thing is known, referred, or addressed.",
@@ -720,7 +954,36 @@
     },
     "nc:TextType": {
       "description": "A data type for a character string.",
-      "type": "string"
+      "$ref": "#/definitions/xs:string"
+    },
+    "xs:boolean": { "type": "boolean" },
+    "xs:date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^-?\\d{4,}-\\d{2}-\\d{2}(?:Z|[+-]\\d{2}:\\d{2})?$"
+    },
+    "xs:decimal": {
+      "type": "number",
+      "format": "decimal"
+    },
+    "xs:string": { "type": "string" },
+    "xs:token": {
+      "type": "string",
+      "pattern": "^(?:$|\\S+(?: \\S+)*)$"
+    },
+    "idObjectArray": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "@id": {
+            "type": "string",
+            "format": "uri-reference"
+          }
+        },
+        "required": [ "@id" ],
+        "additionalProperties": false
+      }
     }
   }
 }

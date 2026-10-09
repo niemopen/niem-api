@@ -25,7 +25,7 @@ import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.log4j.Log4j2;
-import org.mitre.niem.json.ModelToJSON;
+import org.mitre.niem.json.ModelToJSONSchema;
 import org.mitre.niem.rdf.ModelToRDF;
 import org.mitre.niem.xsd.ModelFromXSD;
 import org.mitre.niem.xsd.ModelToXSDModel;
@@ -218,8 +218,8 @@ public class TransformService {
         return generateXsdOutput(model, filenameBase, returnSingleFile);
 
       case json_schema:
-        ModelToJSON modelToJson = new ModelToJSON(model);
-        modelToJson.writeJSON(outputStreamWriter);
+        ModelToJSONSchema modelToJson = new ModelToJSONSchema(model);
+        modelToJson.writeSchema(outputStreamWriter);
         outputStreamWriter.flush();
         results = byteArrayOutputStream.toString();
         break;
@@ -437,7 +437,9 @@ public class TransformService {
   private void addDependencyNamespaces(Property property, Set<Namespace> namespaces) {
     addDependencyNamespace(property.classType(), namespaces);
     addDependencyNamespace(property.datatype(), namespaces);
-    addDependencyNamespace(property.subPropertyOf(), namespaces);
+    for (Property subproperty : property.subPropertyOfS()) {
+      addDependencyNamespace(subproperty, namespaces);
+    }
   }
 
   private void addDependencyNamespace(Component component, Set<Namespace> namespaces) {
@@ -456,12 +458,13 @@ public class TransformService {
             return false;
           }
 
-          // Check if substitution group matches (both same qname or both null)
-          String actualSubstitutionGroupQname = property.subPropertyOf() == null
-              ? null
-              : property.subPropertyOf().qname();
+          // Check if substitution group matches any group on the property
+          boolean hasSubstitutionGroup = property.subPropertyOfS().stream()
+              .anyMatch(subproperty -> subproperty.qname().equals(substitutionGroupQname));
 
-          if (!equalOrNull(actualSubstitutionGroupQname, substitutionGroupQname)) {
+          if (substitutionGroupQname == null
+              ? !property.subPropertyOfS().isEmpty()
+              : !hasSubstitutionGroup) {
             return false;
           }
 

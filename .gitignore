@@ -35,6 +35,7 @@ out/
 ### Custom ###
 /db/
 /db/indexes/
+/hold/
 /libs/cmftool/
 /scripts/
 /logs/

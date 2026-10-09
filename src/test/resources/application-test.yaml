@@ -1,4 +1,8 @@
 
+app:
+  search:
+    index-on-startup: false
+
 spring:
   datasource:
     url: ${POSTGRES_URL_LOCAL}

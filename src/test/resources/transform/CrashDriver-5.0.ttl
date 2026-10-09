@@ -92,7 +92,6 @@ nc:personNameCommentText
 
 nc:Location2DGeospatialCoordinate
     a owl:ObjectProperty ;
-    rdfs:subPropertyOf nc:LocationGeospatialCoordinateAbstract ;
     rdfs:range nc:Location2DGeospatialCoordinateType ;
     rdfs:comment "A location identified by a latitude and longitude." .
 
@@ -123,7 +122,6 @@ nc:GeographicCoordinateLongitude
 
 nc:RoleOfPerson
     a owl:ObjectProperty ;
-    rdfs:subPropertyOf nc:RoleOfAbstract ;
     rdfs:range nc:PersonType ;
     rdfs:comment "A person of whom the role object is a function." .
 

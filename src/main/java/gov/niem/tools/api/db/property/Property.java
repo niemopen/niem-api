@@ -506,7 +506,7 @@ public class Property extends Component<Property>
     // Add property to the model
     log.debug(String.format("--Adding data property %s to CMF", this.qname));
     dataProperty = this.toCmfDataProperty();
-    cmfModel.addDataProperty(dataProperty);
+    cmfModel.addProperty(dataProperty);
 
   }
 
@@ -526,7 +526,7 @@ public class Property extends Component<Property>
     // Add property to the model
     log.debug(String.format("--Adding object property %s to CMF", this.qname));
     objectProperty = this.toCmfObject();
-    cmfModel.addObjectProperty(objectProperty);
+    cmfModel.addProperty(objectProperty);
 
   }
 
@@ -562,7 +562,9 @@ public class Property extends Component<Property>
       org.mitre.niem.cmf.Property cmfGroup = new org.mitre.niem.cmf.Property();
       cmfGroup.setNamespace(this.getGroup().getNamespace().toCmf());
       cmfGroup.setName(this.getGroup().name);
-      cmfProperty.setSubproperty(cmfGroup);
+      // The CMF v1.1 API notifies the owning model when this method is used, but
+      // this property is detached until it is added to the model below.
+      cmfProperty.subPropertyOfS().add(cmfGroup);
     }
 
     return cmfProperty;

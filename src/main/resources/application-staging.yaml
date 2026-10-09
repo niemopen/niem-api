@@ -1,6 +1,8 @@
 
 app:
   baseUrl: https://niem-staging.icl.gtri.org/v2
+  search:
+    index-on-startup: true
 
 spring:
   datasource:

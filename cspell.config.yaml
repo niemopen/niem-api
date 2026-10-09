@@ -17,6 +17,7 @@ words:
   - CLASSTYPE
   - CLIPPERTON
   - clsa
+  - CMF
   - cmftool
   - codequality
   - Configurer
@@ -42,8 +43,11 @@ words:
   - fasterxml
   - fips
   - fkey
+  - foojay
   - freefair
   - FUTUNA
+  - Gantt
+  - gitlink
   - GLORIOSO
   - gradlew
   - Hamcrest
@@ -61,14 +65,19 @@ words:
   - LESTE
   - linelength
   - lingala
+  - LLM
   - logfile
   - Lucene
   - MAARTEN
   - MARINO
   - MAYEN
+  - MCP
   - mmucc
   - NAVASSA
   - ndex
+  - NDR
+  - nillability
+  - notimestamp
   - NOTNIEM
   - NUMKINDS
   - OBJECTPROPERTY
@@ -79,6 +88,7 @@ words:
   - println
   - projectable
   - rawtypes
+  - rdfs
   - reindex
   - RICA
   - scheval
@@ -93,13 +103,17 @@ words:
   - svrl
   - therapi
   - TOKELAU
+  - Transactionally
   - TROMELIN
+  - TYPESAFE
   - unaccent
+  - unreviewed
   - vaadin
   - vladmihalcea
   - webmvc
   - whitespaces
   - wonka
+  - worktree
   - Xdoclint
   - Xlint
   - xmlresolver

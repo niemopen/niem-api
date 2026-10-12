@@ -22,7 +22,7 @@ variables:
   CONTAINER: $IMAGE-$PROFILE
   IMAGE_FULL_NAME: $ARTIFACTORY_URL/$ARTIFACTORY_REPO/$IMAGE:$PROFILE
 
-build-jar-image:
+build-app-jar:
   stage: build
   environment: $CI_COMMIT_BRANCH
   tags:
@@ -40,7 +40,7 @@ build-jar-image:
       - build/libs/*.jar
       - build/reports/problems/*
 
-unit-tests:
+check-app-tests:
   stage: test
   environment: $CI_COMMIT_BRANCH
   tags:
@@ -56,7 +56,7 @@ unit-tests:
     reports:
       junit: '**/build/test-results/**/TEST-*.xml'
 
-checkstyle:
+check-code-quality:
   stage: test
   tags:
     - $SHELL
@@ -71,98 +71,178 @@ checkstyle:
     paths:
       - '**/build/reports/checkstyle/'
 
-artifactory:
+.container-build-template:
   stage: publish
   environment: $CI_COMMIT_BRANCH
+  dependencies:
+    - build-app-jar
   tags:
     - $SHELL
+  variables:
+    CONTAINER_IMAGE: "$IMAGE:${PROFILE}-${CI_COMMIT_SHORT_SHA}-check"
+  before_script:
+    - printf '%s' "$ARTIFACTORY_TOKEN_GTRI" | podman login --username "$ARTIFACTORY_USER" --password-stdin "$ARTIFACTORY_URL_GTRI"
+    - podman pull "$ARTIFACTORY_URL_GTRI/$JDK_REPO_IMAGE"
+  script:
+    - podman build --build-arg "JAVA_BASE_IMAGE=$ARTIFACTORY_URL_GTRI/$JDK_REPO_IMAGE" -t "$CONTAINER_IMAGE" .
+  after_script:
+    - podman image rm "$CONTAINER_IMAGE" || true
+    - podman image prune -f
+    - podman logout "$ARTIFACTORY_URL_GTRI" || true
+
+build-and-publish-image:
+  extends: .container-build-template
+  variables:
+    CONTAINER_IMAGE: "$IMAGE:$PROFILE"
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
   before_script:
-    - podman login -u $ARTIFACTORY_USER --password $ARTIFACTORY_TOKEN_GTRI $ARTIFACTORY_URL_GTRI
-    - podman pull $ARTIFACTORY_URL_GTRI/$JDK_21_REPO_IMAGE
-    - podman logout $ARTIFACTORY_URL_GTRI
-
-    - podman login -u $ARTIFACTORY_USER --password $ARTIFACTORY_TOKEN $ARTIFACTORY_URL
-    - echo "$IMAGE:$PROFILE"
-    - echo "$IMAGE_FULL_NAME"
+    - !reference [.container-build-template, before_script]
+    - printf '%s' "$ARTIFACTORY_TOKEN" | podman login --username "$ARTIFACTORY_USER" --password-stdin "$ARTIFACTORY_URL"
   script:
-    - podman build -t $IMAGE:$PROFILE .
-    - podman push $IMAGE:$PROFILE $IMAGE_FULL_NAME
+    - !reference [.container-build-template, script]
+    - podman push "$CONTAINER_IMAGE" "$IMAGE_FULL_NAME"
   after_script:
-    - podman image prune -f
-    - podman image ls
-    - podman logout $ARTIFACTORY_URL
+    - !reference [.container-build-template, after_script]
+    - podman logout "$ARTIFACTORY_URL" || true
 
-deploy:
+check-container-build:
+  extends: .container-build-template
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+.deploy-template:
   stage: deploy
   environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  resource_group: deployment-$CI_COMMIT_BRANCH
   tags:
     - $SHELL
-  rules:
-    - if: >
-        ($CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "prod" || $CI_COMMIT_BRANCH == "mep")
-      when: always
-  before_script:
-    - echo $IMAGE_FULL_NAME
-    - podman --remote -c $SERVER login -u $ARTIFACTORY_USER --password $ARTIFACTORY_TOKEN
-          $ARTIFACTORY_URL
-    - podman --remote -c $SERVER pull $IMAGE_FULL_NAME
-    - podman --remote -c $SERVER rm -f $CONTAINER
+  variables:
+    DEPLOY_AUTHFILE: ""
   script:
-    - podman --remote -c $SERVER run
-          --restart=unless-stopped
-          --authfile=$AUTH_FILE
-          --log-level=debug -d -p $PORT:8080
-          --name $CONTAINER
-          -e "SPRING_PROFILES_ACTIVE=${PROFILE}"
-          -e "SPRING_DATASOURCE_URL=${POSTGRES_URL}"
-          -e "SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}"
-          -e "SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}"
-          -v ${VOLUME_1}
-          -v ${VOLUME_2}
-          $IMAGE_FULL_NAME
+    - |
+      # Use a unique name so the candidate can run before it replaces the current container
+      CANDIDATE_CONTAINER="${CONTAINER}-candidate-${CI_PIPELINE_ID}"
+      PREVIOUS_CONTAINER="${CONTAINER}-previous-${CI_PIPELINE_ID}"
+      OLD_CONTAINER_EXISTS=false
+
+      # Stop the current container but retain it for rollback
+      if podman --remote -c "$SERVER" container inspect "$CONTAINER" >/dev/null 2>&1; then
+        OLD_CONTAINER_EXISTS=true
+        podman --remote -c "$SERVER" stop "$CONTAINER" || true
+      fi
+
+      podman --remote -c "$SERVER" rm -f "$CANDIDATE_CONTAINER" >/dev/null 2>&1 || true
+
+      # Start the candidate with the environment-scoped health-check URL
+      if ! podman --remote -c "$SERVER" run \
+        --restart=unless-stopped \
+        ${DEPLOY_AUTHFILE} \
+        --log-level=debug -d -p "$PORT:8080" \
+        --name "$CANDIDATE_CONTAINER" \
+        -e "SPRING_PROFILES_ACTIVE=${PROFILE}" \
+        -e "HEALTHCHECK_URL=${HEALTHCHECK_URL}" \
+        -e "SPRING_DATASOURCE_URL=${POSTGRES_URL}" \
+        -e "SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}" \
+        -e "SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}" \
+        -v "${VOLUME_1}" \
+        -v "${VOLUME_2}" \
+        "$IMAGE_FULL_NAME"; then
+        podman --remote -c "$SERVER" start "$CONTAINER" >/dev/null 2>&1 || true
+        exit 1
+      fi
+
+      # Wait for Spring Boot to report a healthy application before promotion
+      HEALTH_STATUS="starting"
+      for ATTEMPT in $(seq 1 60); do
+        if podman --remote -c "$SERVER" healthcheck run "$CANDIDATE_CONTAINER" >/dev/null 2>&1; then
+          HEALTH_STATUS="healthy"
+          break
+        fi
+
+        sleep 2
+      done
+
+      # Remove the candidate and restore the previous container on failure
+      if [ "$HEALTH_STATUS" != "healthy" ]; then
+        podman --remote -c "$SERVER" logs --tail 100 "$CANDIDATE_CONTAINER" || true
+        podman --remote -c "$SERVER" rm -f "$CANDIDATE_CONTAINER" || true
+        podman --remote -c "$SERVER" start "$CONTAINER" >/dev/null 2>&1 || true
+        exit 1
+      fi
+
+      # Rename the healthy candidate into place, retaining a rollback point until complete
+      if [ "$OLD_CONTAINER_EXISTS" = "true" ]; then
+        if ! podman --remote -c "$SERVER" rename "$CONTAINER" "$PREVIOUS_CONTAINER"; then
+          podman --remote -c "$SERVER" rm -f "$CANDIDATE_CONTAINER" || true
+          podman --remote -c "$SERVER" start "$CONTAINER" >/dev/null 2>&1 || true
+          exit 1
+        fi
+      fi
+
+      if ! podman --remote -c "$SERVER" rename "$CANDIDATE_CONTAINER" "$CONTAINER"; then
+        if [ "$OLD_CONTAINER_EXISTS" = "true" ]; then
+          podman --remote -c "$SERVER" rename "$PREVIOUS_CONTAINER" "$CONTAINER" || true
+          podman --remote -c "$SERVER" start "$CONTAINER" >/dev/null 2>&1 || true
+        fi
+        podman --remote -c "$SERVER" rm -f "$CANDIDATE_CONTAINER" || true
+        exit 1
+      fi
+
+      if [ "$OLD_CONTAINER_EXISTS" = "true" ]; then
+        podman --remote -c "$SERVER" rm -f "$PREVIOUS_CONTAINER"
+      fi
   after_script:
-    - podman --remote -c $SERVER logout $ARTIFACTORY_URL
+    - podman --remote -c $SERVER image prune -f
+    - podman --remote -c $SERVER logout $ARTIFACTORY_URL || true
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all
 
-deploy-from-local-image:
-  stage: deploy
-  environment: $CI_COMMIT_BRANCH
+deploy:
+  extends: .deploy-template
+  variables:
+    DEPLOY_AUTHFILE: "--authfile=$AUTH_FILE"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: always
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: always
+    - if: '$CI_COMMIT_BRANCH == "mep"'
+      when: always
+  before_script:
+    - echo $IMAGE_FULL_NAME
+    - printf '%s' "$ARTIFACTORY_TOKEN" | podman --remote -c $SERVER login
+          --username "$ARTIFACTORY_USER" --password-stdin "$ARTIFACTORY_URL"
+    - podman --remote -c $SERVER pull $IMAGE_FULL_NAME
+    - podman --remote -c $SERVER rm -f $CONTAINER || true
+
+deploy-local-image:
+  extends: .deploy-template
   needs: []
-  dependencies: []
-  when: manual
-  tags:
-    - $SHELL
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "mep"'
+      when: manual
+      allow_failure: true
   before_script:
     - echo $IMAGE_FULL_NAME
     - podman --remote -c $SERVER image inspect $IMAGE_FULL_NAME
     - podman --remote -c $SERVER rm -f $CONTAINER || true
-  script:
-    - podman --remote -c $SERVER run
-          --restart=unless-stopped
-          --log-level=debug -d -p $PORT:8080
-          --name $CONTAINER
-          -e "SPRING_PROFILES_ACTIVE=${PROFILE}"
-          -e "SPRING_DATASOURCE_URL=${POSTGRES_URL}"
-          -e "SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}"
-          -e "SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}"
-          -v ${VOLUME_1}
-          -v ${VOLUME_2}
-          $IMAGE_FULL_NAME
-  after_script:
-    - sleep 10
-    - podman --remote -c $SERVER image ls
-    - podman --remote -c $SERVER container ls --all
 
 .restart-template:
   stage: deploy
   environment: $CI_COMMIT_BRANCH
   dependencies: []
   needs: []
+  resource_group: deployment-$CI_COMMIT_BRANCH
   tags:
     - $SHELL
   before_script:
@@ -175,11 +255,55 @@ deploy-from-local-image:
   after_script:
     - podman --remote -c $SERVER container ls --all
 
-restart-manual:
+restart-app:
   extends: .restart-template
-  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "mep"'
+      when: manual
+      allow_failure: true
 
-log:
+check-smoke-test:
+  stage: admin
+  environment: $CI_COMMIT_BRANCH
+  needs:
+    - job: deploy
+      artifacts: false
+  dependencies: []
+  resource_group: deployment-$CI_COMMIT_BRANCH
+  tags:
+    - $SHELL
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+    - if: '$CI_COMMIT_BRANCH == "mep"'
+  script:
+    - |
+      if [ -z "$HEALTHCHECK_URL" ]; then
+        echo "HEALTHCHECK_URL is required for deployment smoke tests"
+        exit 1
+      fi
+
+      API_BASE_URL="${HEALTHCHECK_URL%/actuator/health}"
+
+      # Confirm the deployed container still reports healthy after promotion
+      podman --remote -c "$SERVER" exec "$CONTAINER" \
+        wget -q -O - "$HEALTHCHECK_URL" >/dev/null
+
+      # Confirm a representative application endpoint responds
+      podman --remote -c "$SERVER" exec "$CONTAINER" \
+        wget -q -O - "$API_BASE_URL/version" >/dev/null
+
+      # Confirm the API can execute a read-only database query
+      podman --remote -c "$SERVER" exec "$CONTAINER" \
+        wget -q -O - "$API_BASE_URL/stewards/count" >/dev/null
+
+show-app-logs:
   stage: admin
   environment: $CI_COMMIT_BRANCH
   dependencies: []
@@ -193,7 +317,7 @@ log:
   script:
     - podman --remote -c $SERVER logs --tail 1000 $CONTAINER
 
-status:
+show-deployment-status:
   stage: admin
   environment: $CI_COMMIT_BRANCH
   dependencies: []

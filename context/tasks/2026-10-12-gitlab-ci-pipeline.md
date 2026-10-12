@@ -1,0 +1,81 @@
+
+# GitLab CI/CD Pipeline Hardening
+
+Status: Ready for review
+Date: 2026-10-12
+
+This task records the GitLab CI/CD review, test-stage implementation, Java 25 container integration, deployment safety improvements, and follow-up recommendations.
+
+## Completed Work
+
+- [x] Reviewed the existing GitLab stages, branch rules, deployment jobs, Artifactory usage, and shell-runner assumptions.
+- [x] Made application tests and Checkstyle blocking automatic test-stage jobs.
+- [x] Added `SKIP_TESTS=true` support to skip the test and Checkstyle jobs when explicitly requested.
+- [x] Configured JUnit and Checkstyle report artifacts to remain available after failed jobs.
+- [x] Ran both `checkstyleMain` and `checkstyleTest` in CI.
+- [x] Enabled recursive Git submodule checkout through `GIT_SUBMODULE_STRATEGY`.
+- [x] Disabled scheduled pipelines and removed the obsolete scheduled restart job.
+- [x] Standardized branch rules to use one branch condition per rule.
+- [x] Restricted publishing, deployment, restart, logging, and status controls to deployment branches.
+- [x] Kept `dev` limited to application JAR build, tests, Checkstyle, and container-build verification without publishing or deploying.
+- [x] Renamed jobs to action-oriented names, including `build-app-jar`, `check-app-tests`, `check-code-quality`, `build-and-publish-image`, `check-container-build`, `restart-app`, `view-app-logs`, and `deployment-status`.
+- [x] Preserved separate Artifactory credentials for the GTRI-wide Java base-image registry and the project image registry.
+- [x] Replaced password command-line arguments with `--password-stdin` Podman logins.
+- [x] Added the `JDK_REPO_IMAGE` build-image variable and passed the selected base image through the `JAVA_BASE_IMAGE` Docker build argument.
+- [x] Added a Docker health check using the `HEALTHCHECK_URL` environment variable.
+- [x] Added a shared `.container-build-template` for base-image pull, container build, and cleanup behavior.
+- [x] Kept image build and publish in one job while allowing `dev` to build without pushing.
+- [x] Added remote dangling-image pruning after deployment and local image cleanup after container builds.
+- [x] Made removal of an absent container non-failing.
+- [x] Added `.deploy-template` to share normal and local-image deployment behavior.
+- [x] Added branch-scoped deployment `resource_group` locks to deployment, restart, and smoke-test jobs.
+- [x] Changed deployment to use candidate containers and retain the previous container until the candidate is healthy.
+- [x] Added rollback behavior for candidate startup, health, and container-promotion failures.
+- [x] Added post-deployment checks for Actuator health, `/version`, and `/stewards/count`.
+- [x] Added VS Code YAML support for GitLab's `!reference` tag through `yaml.customTags`.
+
+## Current Behavior
+
+- [x] `dev` builds the application JAR and runs tests and Checkstyle unless `SKIP_TESTS=true`.
+- [x] `dev` builds the container image against the configured Java base image but does not push or deploy it.
+- [x] `staging`, `prod`, and `mep` build and publish the container image, then deploy it.
+- [x] Deployment pulls the new image before stopping the existing container.
+- [x] Deployment waits up to two minutes for the candidate container health check.
+- [x] A failed pull leaves the existing running container untouched.
+- [x] A failed candidate deployment attempts to restart the previous container.
+- [x] Dangling images are pruned after deployment without broadly pruning unrelated stopped containers.
+
+## Validation And Known Limits
+
+- [x] GitLab pipeline validation accepted the `!reference` syntax.
+- [x] `git diff --check` passed for the CI and Dockerfile changes.
+- [x] The configured Checkstyle command passed locally.
+- [x] The CI YAML structure was inspected with a YAML parser; GitLab-specific `!reference` tags require GitLab-aware validation.
+- [ ] The actual Podman build and remote deployment have not been run from this workstation because Podman is unavailable locally.
+- [x] Confirmed the Hibernate ORM/Envers `7.1.6.Final` compatibility pin resolves the earlier `PostInsertEvent.getSession()` failures; a forced fresh `cleanTest test` run passed.
+- [ ] The health check has not yet been verified against the final Artifactory base image.
+
+## Recommended Follow-Up Work
+
+- [x] Confirmed the Hibernate and Envers compatibility pin before relying on the blocking test stage for release confidence.
+- [ ] Verify that the selected base image contains `wget`; update the Dockerfile health check if the image changes to a UBI variant without `wget`.
+- [ ] Run a `dev` pipeline with Java 25 installed on the shell runner and verify the GTRI Artifactory pull, container build, and cleanup.
+- [ ] Run a staging deployment and verify the environment-scoped `HEALTHCHECK_URL` value for every profile.
+- [ ] Exercise rollback safely in staging for failed image pull, failed startup, unhealthy application, and failed promotion scenarios.
+- [ ] Add container vulnerability scanning with Trivy or Grype before image publication.
+- [ ] Publish immutable commit-based image tags and deploy by commit tag or digest rather than relying only on mutable branch tags.
+- [ ] Add a preflight job that verifies Java 25, required CI variables, submodule availability, Podman access, and database configuration without printing secrets.
+- [ ] Add Gradle dependency caching for shell runners where workspace persistence cannot be relied on.
+- [ ] Add OpenAPI drift checking for generated `docs/openapi.json` changes.
+- [ ] Add JaCoCo coverage reporting after the existing test failures are resolved.
+- [ ] Add a narrowly scoped cleanup operation for stale candidate and previous containers left by interrupted jobs.
+
+## Recommended Next Steps
+
+- [ ] Install and verify Java 25 on every shell runner used by `build-app-jar`, `check-app-tests`, and `check-code-quality`.
+- [ ] Confirm the GitLab environment-scoped values for `HEALTHCHECK_URL`, database variables, `JDK_REPO_IMAGE`, and both Artifactory instances.
+- [ ] Push the `dev` branch and verify the complete build, test, Checkstyle, and container-build path.
+- [x] Resolved the previously observed Gradle test failures through the Hibernate compatibility pin; the blocking test stage can now exercise the current suite.
+- [ ] Run the first staging deployment with the candidate and rollback flow enabled.
+- [ ] Review staging logs, container status, image pruning, and smoke-test results through the manual admin jobs.
+- [ ] Add vulnerability scanning and immutable image tagging after the deployment path is confirmed.

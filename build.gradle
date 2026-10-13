@@ -27,7 +27,7 @@ java {
 }
 
 lombok {
-  version = '1.18.40'
+  version = '1.18.48'
 }
 
 subprojects {
@@ -75,15 +75,19 @@ dependencies {
   implementation 'com.fasterxml.jackson.core:jackson-databind'
   implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
   implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-csv'
-  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformats-text:2.19.0'
-  implementation 'com.fasterxml.jackson.datatype:jackson-datatype-hibernate7:2.20.0-rc1'
+  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformats-text:2.21.5'
+  implementation 'com.fasterxml.jackson.datatype:jackson-datatype-hibernate7:2.21.5'
   implementation 'com.fasterxml.jackson:jackson-bom'
 
   implementation 'com.github.therapi:therapi-runtime-javadoc:0.15.0'
 
-  implementation 'commons-io:commons-io:2.20.0'
+  implementation 'commons-io:commons-io:2.22.0'
 
-  implementation 'net.lingala.zip4j:zip4j:2.11.5'
+  implementation 'net.lingala.zip4j:zip4j:2.11.6'
+
+  implementation 'com.google.code.gson:gson:2.14.0'
+
+  implementation 'org.apache.commons:commons-lang3:3.21.0'
 
   implementation 'net.sf.saxon:Saxon-HE:12.8'
 
@@ -96,9 +100,9 @@ dependencies {
   implementation 'org.hibernate.search:hibernate-search-mapper-orm'
   implementation 'org.hibernate.search:hibernate-search-backend-lucene'
 
-  implementation 'org.json:json:20250517'
+  implementation 'org.json:json:20260814'
 
-  implementation 'org.postgresql:postgresql'
+  implementation 'org.postgresql:postgresql:42.7.14'
 
   implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
 

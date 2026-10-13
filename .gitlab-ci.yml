@@ -1,9 +1,18 @@
 
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.v2.gitlab-ci.yml
+  - template: Jobs/Container-Scanning.gitlab-ci.yml
+  - template: Security/DAST.gitlab-ci.yml
+
 stages:
   - build
   - test
   - publish
+  - container_scan
   - deploy
+  - dast
   - admin
 
 workflow:
@@ -18,6 +27,11 @@ workflow:
 
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
+  AST_ENABLE_MR_PIPELINES: "false"
+  DS_MAX_DEPTH: "-1"
+  DS_INCLUDE_DEV_DEPENDENCIES: "true"
+  DS_DISABLED_RESOLUTION_JOBS: "gradle"
+  DS_ENABLE_MANIFEST_FALLBACK: "true"
   PROFILE: $CI_COMMIT_BRANCH
   CONTAINER: $IMAGE-$PROFILE
   IMAGE_FULL_NAME: $ARTIFACTORY_URL/$ARTIFACTORY_REPO/$IMAGE:$PROFILE
@@ -139,6 +153,30 @@ check-container-build:
   extends: .container-build-template
   rules:
     - if: '$CI_COMMIT_BRANCH == "dev"'
+
+container_scanning:
+  stage: container_scan
+  environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+    - if: '$CI_COMMIT_BRANCH == "mep"'
+    - when: never
+  variables:
+    CS_IMAGE: "$IMAGE_FULL_NAME"
+    CS_REGISTRY_USER: "$ARTIFACTORY_USER"
+    CS_REGISTRY_PASSWORD: "$ARTIFACTORY_TOKEN"
+    CS_DISABLE_LANGUAGE_VULNERABILITY_SCAN: "false"
+    CS_INCLUDE_LICENSES: "true"
+
+dast:
+  stage: dast
+  environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging" && $DAST_TARGET_URL'
+    - when: never
 
 .deploy-template:
   stage: deploy

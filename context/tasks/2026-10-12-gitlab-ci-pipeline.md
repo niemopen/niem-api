@@ -33,6 +33,9 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [x] Added rollback behavior for candidate startup, health, and container-promotion failures.
 - [x] Added post-deployment checks for Actuator health, `/version`, and `/stewards/count`.
 - [x] Added VS Code YAML support for GitLab's `!reference` tag through `yaml.customTags`.
+- [x] Added GitLab's stable SAST, secret detection, SBOM-based dependency scanning, container scanning, and browser DAST templates to the custom pipeline instead of enabling the full Auto DevOps pipeline.
+- [x] Scheduled container scanning after publication and configured it to scan the external Artifactory image with license reporting enabled.
+- [x] Restricted DAST to staging pipelines and required the environment-scoped `DAST_TARGET_URL` variable; production is excluded.
 
 ## Current Behavior
 
@@ -52,6 +55,10 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [x] The configured Checkstyle command passed locally.
 - [x] The CI YAML structure was inspected with a YAML parser; GitLab-specific `!reference` tags require GitLab-aware validation.
 - [ ] The actual Podman build and remote deployment have not been run from this workstation because Podman is unavailable locally.
+- [ ] Security template jobs require Linux/amd64 Docker or Kubernetes runners; the existing application jobs use shell runners, so runner assignment must be verified in GitLab.
+- [ ] The SBOM dependency template requires a GitLab version supporting `Dependency-Scanning.v2` and synchronized package metadata for self-managed instances.
+- [x] Disabled the SBOM template's automatic Gradle resolution job for the shell-runner pipeline and enabled manifest fallback; the resolution service cannot start on the current shell executor.
+- [ ] `semgrep-sast` confirmed the runner mismatch: the shell executor ignored the template image and failed because `/analyzer` was unavailable; all included security jobs must be assigned to the Docker/Kubernetes security runner.
 - [x] Corrected the Docker health-check command after the first dev container build showed that the runner's Podman version does not accept Docker's `CMD-SHELL` health-check type.
 - [x] Confirmed that the `dev` container-build job succeeds with the Artifactory Java 25 base image and the Podman-compatible health check.
 - [x] Confirmed the Hibernate ORM/Envers `7.1.6.Final` compatibility pin resolves the earlier `PostInsertEvent.getSession()` failures; a forced fresh `cleanTest test` run passed.
@@ -64,7 +71,13 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [x] Run a `dev` pipeline with Java 25 installed on the shell runner and verify the GTRI Artifactory pull, container build, and cleanup.
 - [ ] Run a staging deployment and verify the environment-scoped `HEALTHCHECK_URL` value for every profile.
 - [ ] Exercise rollback safely in staging for failed image pull, failed startup, unhealthy application, and failed promotion scenarios.
-- [ ] Add container vulnerability scanning with Trivy or Grype before image publication.
+- [x] Use GitLab's pinned container-scanning analyzer, which uses Trivy and produces the vulnerability report and CycloneDX SBOM.
+- [x] Configure the SBOM-based dependency scanning template for Gradle manifests and dev dependencies at unlimited repository depth; full transitive graph resolution remains a Docker/Kubernetes-runner follow-up.
+- [ ] Assign the security jobs to approved Docker/Kubernetes runners and verify access to GitLab analyzer images and the Artifactory registry.
+- [ ] Obtain the exact GitLab runner tag for the Docker/Kubernetes security runner, then apply it consistently to `semgrep-sast`, `secret_detection`, `dependency-scanning`, `container_scanning`, and `dast` jobs.
+- [ ] If full Gradle dependency-graph resolution is required, provide an approved Java 25/Gradle 9 resolution image and Docker/Kubernetes runner; the current pipeline intentionally uses manifest fallback instead.
+- [ ] Run the first scans and review vulnerability, license, and SBOM findings before making security jobs blocking.
+- [ ] Define the severity threshold, unfixed-vulnerability policy, and time-limited exception process before making the scan blocking.
 - [ ] Publish immutable commit-based image tags and deploy by commit tag or digest rather than relying only on mutable branch tags.
 - [ ] Add a preflight job that verifies Java 25, required CI variables, submodule availability, Podman access, and database configuration without printing secrets.
 - [ ] Add Gradle dependency caching for shell runners where workspace persistence cannot be relied on.
@@ -79,4 +92,4 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [x] Resolved the previously observed Gradle test failures through the Hibernate compatibility pin; the blocking test stage can now exercise the current suite.
 - [ ] Run the first staging deployment with the candidate and rollback flow enabled.
 - [ ] Review staging logs, container status, image pruning, and smoke-test results through the manual admin jobs.
-- [ ] Add vulnerability scanning and immutable image tagging after the deployment path is confirmed.
+- [ ] Complete the first security-enabled staging pipeline, review all scanner artifacts, and then set the vulnerability thresholds and exception policy.

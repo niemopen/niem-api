@@ -17,14 +17,15 @@ Java 25 is not expected to be the primary source of functional risk. The larger 
 - The root application now requires Java 25 and configures a Java 25 toolchain.
 - The Gradle wrapper uses Gradle `9.1.0`.
 - The Dockerfile uses `amazoncorretto:25-alpine-jdk`.
-- Spring Boot is currently `4.0.0-RC2`.
+- Spring Boot is currently `4.1.1`.
 - The CMFTool source is included through four Gradle subprojects under `libs/cmftool`.
 - The current CMFTool dependency graph forces Saxon `12.8` and XML Resolver `6.0.14`.
 - The current resolved Lombok version is `1.18.40`, which supports Java 25.
-- The current SpringDoc version is `2.8.9`, while the application is using Spring Boot 4 and Spring Framework 7 release candidates.
+- The current SpringDoc version is `3.1.1`.
+- Hibernate ORM and Envers are pinned to `7.1.6.Final` for compatibility with Hibernate Search `8.1.2.Final`.
 - The Java 25 `compileJava` task now succeeds, with existing deprecation warnings in CMFTool and Gson usage.
-- The current CMFTool subprojects still emit Java 21-compatible bytecode because their own build files explicitly select Java 21; this is a transitional state until the CMFTool upgrade.
-- The current worktree contains pre-existing CMFTool submodule changes and untracked JAR files that must be reviewed before dependency movement.
+- The CMFTool subprojects now emit Java 25-compatible bytecode through the upgraded Kotlin Gradle build.
+- The legacy untracked JARs previously present in `libs/cmftool` were removed from the working tree after confirming Gradle does not use them.
 
 ## Existing CMFTool Customizations
 
@@ -71,6 +72,11 @@ Migration findings so far:
 - [x] Ran the normal `./gradlew build` lifecycle successfully under Java 25.
 - [x] Ran a packaged-JAR smoke test: `/v2/version/cmftool` returned `1.1.0` and CMF-to-XSD returned a valid XSD ZIP.
 - [x] Exclude CMFTool subprojects from API Javadocs; API Javadocs now pass. Upstream CMFTool Javadoc errors remain tracked in the integration issue register.
+- [x] Upgraded Spring Boot to `4.1.1` and SpringDoc to `3.1.1`.
+- [x] Pinned Hibernate ORM and Envers to `7.1.6.Final` because Hibernate Search `8.1.2.Final` is not binary-compatible with Boot-managed ORM `7.4.5.Final`.
+- [ ] Decide whether to upgrade Hibernate Search or retain the temporary ORM `7.1.6.Final` compatibility pin.
+- [x] Re-ran the full test suite, Checkstyle, OpenAPI generation, and normal build successfully after the Spring upgrade.
+- [x] Verified API Javadocs still pass with CMFTool Javadocs excluded after the Spring upgrade.
 
 ## Java 25 Requirements
 
@@ -128,7 +134,7 @@ Keep these on compatible stable versions initially and upgrade them separately u
 - [x] Establish a clean baseline with Java 21 and record the current CMFTool and nested CMF commits.
 - [x] Upgrade the Gradle wrapper and root Java 25 build/runtime configuration without changing application behavior.
 - [x] Align the CMFTool subproject Java target as part of the CMFTool upgrade.
-- [ ] Upgrade Lombok, Freefair, Spring Boot, and SpringDoc to compatible stable versions.
+- [x] Upgrade Lombok, Freefair, Spring Boot, and SpringDoc to compatible stable versions.
 - [x] Update CMFTool and the nested CMF submodule to reviewed pinned commits.
 - [x] Resolve the compile-time CMFTool API changes and verify the required static resources.
 - [x] Run focused transformation tests, including CMF-to-XSD and packaged-JAR execution.
@@ -147,3 +153,34 @@ Keep these on compatible stable versions initially and upgrade them separately u
 - [x] Existing CMF, XSD, RDF, JSON Schema, validation, migration, database, and search tests pass.
 - [ ] No dependency upgrade introduces an unreviewed major-version API or output behavior change.
 - [x] The root README, project instructions, deployment configuration, and durable context documents describe Java 25 requirements.
+
+## Session Handoff
+
+Current integrated versions:
+
+- Java `25.0.4.1`.
+- Gradle `9.1.0`.
+- Spring Boot `4.1.1`.
+- SpringDoc `3.1.1`.
+- Hibernate Search `8.1.2.Final`.
+- Hibernate ORM and Envers `7.1.6.Final`, pinned for Hibernate Search compatibility.
+- CMFTool `v1.1.0` at `eca2bdd`.
+- Nested CMF tree `960755b`, matching CMF `v1.0.0`.
+
+Verified commands:
+
+- `./gradlew test` passes.
+- `./gradlew build` passes.
+- `./gradlew checkstyleMain checkstyleTest` passes.
+- `./gradlew generateOpenApiDocs` passes.
+- `./gradlew javadoc` passes with CMFTool subproject Javadocs disabled.
+- Packaged-JAR CMF-to-XSD smoke testing passes.
+
+Next recommended work:
+
+- Review the regenerated `docs/openapi.json` before staging; SpringDoc changed unrelated multipart file descriptions to `An XML catalog file.` and changed several schema formats.
+- Decide whether to keep the Hibernate ORM `7.1.6.Final` pin or upgrade Hibernate Search and ORM together.
+- Keep CMF/CMFTool upstream changes, JSON ordering guidance, Maven publication, and the abstract-property regression fixture on hold.
+- Use `context/cmf-cmftool/transform-output-review.md` to review the previous and updated JSON Schema, RDF, ZIP XSD, and single-XSD outputs.
+
+The legacy untracked JARs were moved out of `libs/cmftool`. The root `.gitmodules` now points to `https://github.com/niemopen/cmftool.git`, and the parent CMFTool gitlink is intended to be staged with the dependency upgrade.

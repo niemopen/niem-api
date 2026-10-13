@@ -6274,7 +6274,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "REQUEST BODY PARAMETER.  Single XML Schema or a zip file containing\n     multiple XML Schemas."
+                    "description": "Single XML Schema or a zip file containing multiple XML Schemas."
                   }
                 },
                 "required": [

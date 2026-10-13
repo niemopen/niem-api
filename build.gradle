@@ -6,13 +6,14 @@ plugins {
   id "io.freefair.lombok" version "8.14"
 	id 'io.spring.dependency-management' version '1.1.7'
   id 'org.springdoc.openapi-gradle-plugin' version '1.9.0'
-	id 'org.springframework.boot' version '4.0.0-RC2'
+  id 'org.springframework.boot' version '4.1.1'
   id 'checkstyle'
 }
 
 group = 'gov.niem.tools'
 version = '2.0'
 project.ext.draft = '2.0-alpha09-SNAPSHOT'
+project.ext['hibernate.version'] = '7.1.6.Final'
 
 application {
   mainClass = 'gov.niem.tools.api.Application'
@@ -99,7 +100,7 @@ dependencies {
 
   implementation 'org.postgresql:postgresql'
 
-  implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9'
+  implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
 
   implementation 'org.springframework.boot:spring-boot-starter-actuator'
   implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -144,6 +145,7 @@ configurations.all {
     resolutionStrategy.force 'net.sf.saxon:Saxon-HE:12.8'
 
     resolutionStrategy.force 'org.xmlresolver:xmlresolver:6.0.14'
+
     // failOnVersionConflict()
   }
 }

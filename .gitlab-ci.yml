@@ -43,21 +43,43 @@ build-app-jar:
 check-app-tests:
   stage: test
   environment: $CI_COMMIT_BRANCH
-  variables:
-    SPRING_PROFILES_ACTIVE: test
-    SPRING_DATASOURCE_URL: $POSTGRES_URL
-    SPRING_DATASOURCE_USERNAME: $POSTGRES_USER
-    SPRING_DATASOURCE_PASSWORD: $POSTGRES_PASSWORD
+  resource_group: shared-database-tests
   tags:
     - $SHELL
   rules:
     - if: '$SKIP_TESTS == "true"'
       when: never
     - when: on_success
+  before_script:
+    - |
+        TEST_DATABASE_URL="${POSTGRES_URL:-}"
+        TEST_DATABASE_USERNAME="${POSTGRES_USER:-}"
+        TEST_DATABASE_PASSWORD="${POSTGRES_PASSWORD:-}"
+
+        if [ -z "$TEST_DATABASE_URL" ] || [ -z "$TEST_DATABASE_USERNAME" ] \
+          || [ -z "$TEST_DATABASE_PASSWORD" ]; then
+          echo "check-app-tests requires PostgreSQL variables: POSTGRES_URL, POSTGRES_USER, and POSTGRES_PASSWORD"
+          exit 1
+        fi
+
+        # Let each test class select its profile; unannotated tests use dev/public
+        unset SPRING_PROFILES_ACTIVE
+
+        export SPRING_DATASOURCE_URL="$TEST_DATABASE_URL"
+        export SPRING_DATASOURCE_USERNAME="$TEST_DATABASE_USERNAME"
+        export SPRING_DATASOURCE_PASSWORD="$TEST_DATABASE_PASSWORD"
+        export SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=1
+        export SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0
+
   script:
     - ./gradlew test --no-daemon --console=plain
   artifacts:
     when: always
+    expose_as: "Gradle test report"
+    paths:
+      - build/reports/tests/test/
+      - build/reports/problems/
+      - build/test-results/test/
     reports:
       junit: '**/build/test-results/**/TEST-*.xml'
 

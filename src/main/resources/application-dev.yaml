@@ -6,6 +6,6 @@ app:
 
 spring:
   datasource:
-    url: ${POSTGRES_URL_LOCAL}
-    username: ${POSTGRES_USER_LOCAL}
-    password: ${POSTGRES_PASSWORD_LOCAL}
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}

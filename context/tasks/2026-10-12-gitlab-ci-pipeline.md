@@ -52,6 +52,8 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [x] The configured Checkstyle command passed locally.
 - [x] The CI YAML structure was inspected with a YAML parser; GitLab-specific `!reference` tags require GitLab-aware validation.
 - [ ] The actual Podman build and remote deployment have not been run from this workstation because Podman is unavailable locally.
+- [x] Corrected the Docker health-check command after the first dev container build showed that the runner's Podman version does not accept Docker's `CMD-SHELL` health-check type.
+- [x] Confirmed that the `dev` container-build job succeeds with the Artifactory Java 25 base image and the Podman-compatible health check.
 - [x] Confirmed the Hibernate ORM/Envers `7.1.6.Final` compatibility pin resolves the earlier `PostInsertEvent.getSession()` failures; a forced fresh `cleanTest test` run passed.
 - [ ] The health check has not yet been verified against the final Artifactory base image.
 
@@ -59,7 +61,7 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 
 - [x] Confirmed the Hibernate and Envers compatibility pin before relying on the blocking test stage for release confidence.
 - [ ] Verify that the selected base image contains `wget`; update the Dockerfile health check if the image changes to a UBI variant without `wget`.
-- [ ] Run a `dev` pipeline with Java 25 installed on the shell runner and verify the GTRI Artifactory pull, container build, and cleanup.
+- [x] Run a `dev` pipeline with Java 25 installed on the shell runner and verify the GTRI Artifactory pull, container build, and cleanup.
 - [ ] Run a staging deployment and verify the environment-scoped `HEALTHCHECK_URL` value for every profile.
 - [ ] Exercise rollback safely in staging for failed image pull, failed startup, unhealthy application, and failed promotion scenarios.
 - [ ] Add container vulnerability scanning with Trivy or Grype before image publication.

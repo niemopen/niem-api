@@ -53,6 +53,7 @@ words:
   - Gson
   - Hamcrest
   - HEALTHCHECK
+  - HIKARI
   - Hmmss
   - HOWLAND
   - ISLAS

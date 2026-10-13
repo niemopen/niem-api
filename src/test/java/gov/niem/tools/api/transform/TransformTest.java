@@ -1,6 +1,5 @@
 package gov.niem.tools.api.transform;
 
-import gov.niem.tools.api.Application;
 import gov.niem.tools.api.TestUtils;
 import gov.niem.tools.api.core.config.Config;
 import gov.niem.tools.api.core.exceptions.BadRequestException;
@@ -26,6 +25,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,11 +35,17 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * Tests transforms to or from CMF.
  */
-@SpringBootTest(classes = {TransformService.class, Application.class, Config.class})
+@SpringBootTest(classes = {TransformService.class})
 public class TransformTest {
 
   @Autowired
   TransformService transformService;
+
+  @BeforeAll
+  public static void initializeConfiguration() {
+    Config.cmfVersion = "1.0.0";
+    Config.cmfUri = "https://docs.oasis-open.org/niemopen/ns/specification/cmf/1.0/";
+  }
 
   // Full model files
   private static final String PATH_CRASH_DRIVER_CMF = "transform/CrashDriver-5.0.cmf.xml";

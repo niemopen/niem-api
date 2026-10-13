@@ -9,13 +9,11 @@ import java.io.IOException;
 import java.nio.file.Path;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * Test supporting utility functions for validation.
  */
 @Log4j2
-@SpringBootTest(classes = {XmlValidationUtilsTest.class})
 public class XmlValidationUtilsTest {
 
   /**

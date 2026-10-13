@@ -10,19 +10,15 @@ import java.io.IOException;
 import java.util.List;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.xml.sax.SAXException;
 
 /**
  * Test XML validation.
  */
 @Log4j2
-@SpringBootTest(classes = {XmlValidationService.class})
 public class XmlValidationServiceTest {
 
-  @Autowired
-  XmlValidationService xmlValidationService;
+  private final XmlValidationService xmlValidationService = new XmlValidationService();
 
   /**
    * Test XML schema validation of a single, small, valid XSD file

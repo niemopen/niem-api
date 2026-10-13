@@ -253,7 +253,7 @@ Note: When reviewing Javadoc warnings, correct the original `src` file, not the 
 
 ### Environment variables
 
-You can create file `.env` to define postgresql url, username and password values.
+Use the generic `POSTGRES_URL`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` names for the database connection. Create a local `.env` file with those variables for development. GitLab can provide different values for the same names using environment-scoped variables.
 
 The variables declared in this file will be imported into `application.yaml` if available via the `spring.config.import` property (optional import).
 

@@ -101,6 +101,7 @@ Completed in commit `a227126`:
 Root build-tool follow-up in the working tree:
 
 - [x] Migrated the root dependency-report plugin from deprecated `com.github.ben-manes.versions:0.52.0` to `io.github.ben-manes.versions:0.66.0`.
+- [x] Updated the FreeFair Lombok plugin from `8.14` to compatible patch release `8.14.4`; FreeFair `9.8.0` remains deferred with Gradle 9.8.
 
 Root Hibernate compatibility follow-up in the working tree:
 
@@ -126,6 +127,7 @@ Fresh report findings on 2026-10-13:
 - [x] Confirmed the replacement dependency-report plugin `0.66.0` is current and no longer uses the deprecated plugin ID.
 - [x] Confirmed the refreshed graph resolves Hibernate Search `8.4.0.Final`, Hibernate ORM/Envers `7.4.5.Final`, and Lucene `9.12.3`; only deferred Search 9 and other major/milestone candidates remain.
 - [x] Tested Jackson BOM `2.21.7`; Spring Boot `4.1.1` dependency management still selects Jackson `2.21.5`, so no ineffective override was retained.
+- [x] Confirmed the refreshed report now treats FreeFair `8.14.4` as current and leaves only the deferred `9.8.0` line.
 
 ## Recommended Dependency Next Steps
 
@@ -205,6 +207,7 @@ Keep these on compatible stable versions initially and upgrade them separately u
 - [x] Upgrade the reviewed stable root-project patch/minor candidates after the Java and CMFTool baseline stabilized.
 - [x] Upgrade Hibernate Search to `8.4.0.Final` and restore Spring Boot's Hibernate ORM/Envers `7.4.5.Final` compatibility line.
 - [x] Migrate the root dependency-report plugin to the current non-deprecated plugin ID and version.
+- [x] Update the compatible FreeFair Lombok patch release to `8.14.4`.
 - [ ] Continue dependency updates in separately validated batches after classifying the fresh dependency report.
 
 ## Acceptance Criteria
@@ -227,6 +230,7 @@ Current integrated versions:
 - Spring Boot `4.1.1`.
 - SpringDoc `3.1.1`.
 - Dependency-report plugin `io.github.ben-manes.versions` `0.66.0`.
+- FreeFair Lombok plugin `8.14.4` with Lombok `1.18.48`.
 - Hibernate Search `8.4.0.Final`.
 - Hibernate ORM and Envers `7.4.5.Final`, managed by Spring Boot and compatible with Hibernate Search 8.4.
 - CMFTool `v1.1.0` at `eca2bdd`.

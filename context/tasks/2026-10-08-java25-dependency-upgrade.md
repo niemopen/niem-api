@@ -71,6 +71,10 @@ Migration findings so far:
 - [x] Generated OpenAPI documentation successfully under Java 25.
 - [x] Ran the normal `./gradlew build` lifecycle successfully under Java 25.
 - [x] Ran a packaged-JAR smoke test: `/v2/version/cmftool` returned `1.1.0` and CMF-to-XSD returned a valid XSD ZIP.
+- [x] Added explicit multipart OpenAPI part metadata, regenerated `docs/openapi.json`, and removed the incorrect repeated XML catalog descriptions.
+- [x] Compared multipart request-body and query-parameter modeling; retained scalar operation controls as `@RequestParam` and kept uploaded files as `@RequestPart` with explicit OpenAPI metadata.
+- [x] Updated all transform and migration `.http` request fixtures to use query parameters for scalar operation controls.
+- [x] Verified Swagger-style multipart binding against the packaged application JAR; CMF-to-XSD returned a valid XSD ZIP.
 - [x] Exclude CMFTool subprojects from API Javadocs; API Javadocs now pass. Upstream CMFTool Javadoc errors remain tracked in the integration issue register.
 - [x] Upgraded Spring Boot to `4.1.1` and SpringDoc to `3.1.1`.
 - [x] Pinned Hibernate ORM and Envers to `7.1.6.Final` because Hibernate Search `8.1.2.Final` is not binary-compatible with Boot-managed ORM `7.4.5.Final`.

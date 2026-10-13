@@ -4,6 +4,7 @@ import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.core.utils.ResponseUtils;
 
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,8 +30,8 @@ public class TransformController {
   /**
    * Transform a model from one supported NIEM format to another.
    *
-   * @param from [REQUEST BODY PARAMETER] The current model format of the input file.
-   * @param to [REQUEST BODY PARAMETER] The requested output format for the transformation.
+   * @param from The current model format of the input file.
+   * @param to The requested output format for the transformation.
    * @param file A file with a NIEM model.
    */
   @PostMapping(value = "/transforms/models", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -46,7 +47,8 @@ public class TransformController {
   public ResponseEntity<byte[]> transformModel(
       @RequestParam TransformFrom from,
       @RequestParam TransformTo to,
-      @RequestPart MultipartFile file
+      @Parameter(name = "file", description = "A file with a NIEM model.")
+      @RequestPart(name = "file") MultipartFile file
   ) throws BadRequestException, Exception {
 
     // Get the file extension

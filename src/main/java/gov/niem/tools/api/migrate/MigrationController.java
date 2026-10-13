@@ -38,20 +38,17 @@ public class MigrationController {
    *
    * <p>Note: Only models stored via the NIEM API and that have migration rules are supported.
    *
-   * @param from [REQUEST BODY PARAMETER]
-   *     The version of the data model represented in the CMF file.
+   * @param from The version of the data model represented in the CMF file.
    *
-   * @param to [REQUEST BODY PARAMETER]
-   *     A more recent version of the data model to which the CMF file should be migrated.
+   * @param to A more recent version of the data model to which the CMF file should be migrated.
    *
    * @param file A CMF file containing properties and types to be migrated.
    *
-   * @param stewardKey [REQUEST BODY PARAMETER]
-   *     A steward identifier. Defaults to the NIEM steward identifier to migrate a NIEM subset.
-   *
-   * @param modelKey [REQUEST BODY PARAMETER]
-   *     A model identifier for the CMF file. Defaults to the NIEM data model to migrate
+   * @param stewardKey A steward identifier. Defaults to the NIEM steward identifier to migrate
    *     a NIEM subset.
+   *
+   * @param modelKey A model identifier for the CMF file. Defaults to the NIEM
+   *     data model to migrate a NIEM subset.
    *
    * @return Zip file with updated CMF file and a JSON file with issues encountered
    *     during the migration.
@@ -62,11 +59,15 @@ public class MigrationController {
   @ApiResponse(responseCode = "415", description = "Unsupported Media Type", content = @Content)
   @ApiResponse(responseCode = "500", description = "Error", content = @Content)
   public ResponseEntity<byte[]> migrateCmf(
-      @RequestParam(required = true) @Parameter(example = "3.1") String from,
-      @RequestParam(required = true) @Parameter(example = "5.2") String to,
-      @RequestPart(required = true) MultipartFile file,
-      @RequestParam(required = false) @Parameter(example = "niem") String stewardKey,
-      @RequestParam(required = false) @Parameter(example = "model") String modelKey
+       @RequestParam(required = true) @Parameter(example = "3.1") String from,
+       @RequestParam(required = true) @Parameter(example = "5.2") String to,
+       @Parameter(name = "file",
+           description = "A CMF file containing properties and types to be migrated.")
+       @RequestPart(name = "file", required = true) MultipartFile file,
+       @RequestParam(required = false)
+           @Parameter(example = "niem") String stewardKey,
+       @RequestParam(required = false)
+           @Parameter(example = "model") String modelKey
   ) throws Exception {
 
     // Set default values if needed

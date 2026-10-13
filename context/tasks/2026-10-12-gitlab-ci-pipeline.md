@@ -66,7 +66,6 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [ ] Publish immutable commit-based image tags and deploy by commit tag or digest rather than relying only on mutable branch tags.
 - [ ] Add a preflight job that verifies Java 25, required CI variables, submodule availability, Podman access, and database configuration without printing secrets.
 - [ ] Add Gradle dependency caching for shell runners where workspace persistence cannot be relied on.
-- [ ] Add OpenAPI drift checking for generated `docs/openapi.json` changes.
 - [ ] Add JaCoCo coverage reporting after the existing test failures are resolved.
 - [ ] Add a narrowly scoped cleanup operation for stale candidate and previous containers left by interrupted jobs.
 

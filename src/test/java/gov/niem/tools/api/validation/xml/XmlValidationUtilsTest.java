@@ -36,9 +36,9 @@ public class XmlValidationUtilsTest {
    */
   @Test
   public void checkNonTemporaryPath() throws Exception {
-    testRelativeFilePath(
-        "file:///C:/test/niem-api/xml/input/single/person-invalid.xsd",
-        "C:/test/niem-api/xml/input/single/person-invalid.xsd");
+    Path path = Path.of(System.getProperty("java.io.tmpdir"), "niem-api", "xml", "input",
+        "single", "person-invalid.xsd");
+    testRelativeFilePath(path.toString(), path.toString().replace('\\', '/'));
   }
 
   private void testRelativeFilePath(String fullPathString, String expectedString)

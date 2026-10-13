@@ -7,6 +7,7 @@ import gov.niem.tools.api.validation.niem.NiemValidationService;
 import gov.niem.tools.api.validation.xml.XmlValidationService;
 
 import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,19 +52,17 @@ public class ValidationController {
   @Autowired
   NiemValidationService niemValidationService;
 
-  // TODO: Resolve request body vs query parameter issue.  See issue #64.
-
   /**
    * Validate one or more XML Schemas.
    *
-   * @param file REQUEST BODY PARAMETER.  Single XML Schema or a zip file containing
-   *     multiple XML Schemas.
+   * @param file Single XML Schema or a zip file containing multiple XML Schemas.
    * @param mediaType File format for the validation results.
    */
   @PostMapping(value = "schemas/xml")
   public Object getXsdValidation(
-      @RequestPart MultipartFile file,
-      // TODO: @RequestPart(required = false) @Value("json") ResultsFormat mediaType
+      @Parameter(name = "file",
+          description = "Single XML Schema or a zip file containing multiple XML Schemas.")
+      @RequestPart(name = "file") MultipartFile file,
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
 
@@ -78,12 +77,15 @@ public class ValidationController {
    *
    * @param xml An XML instance file or set of XML instance files in a zip file.
    * @param xsd An XML schema or set of XML schemas in a zip file.
-   * @param mediaType REQUEST BODY PARAMETER. File format for the validation results.
+   * @param mediaType File format for the validation results.
    */
   @PostMapping(value = "instances/xml")
   public Object getXmlValidation(
-      @RequestPart MultipartFile xml,
-      @RequestPart MultipartFile xsd,
+      @Parameter(name = "xml",
+          description = "An XML instance file or set of XML instance files in a zip file.")
+      @RequestPart(name = "xml") MultipartFile xml,
+      @Parameter(name = "xsd", description = "An XML schema or set of XML schemas in a zip file.")
+      @RequestPart(name = "xsd") MultipartFile xsd,
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
 
@@ -97,11 +99,12 @@ public class ValidationController {
    * Validate a XML catalog against the OASIS catalog schema.
    *
    * @param file An XML catalog file.
-   * @param mediaType REQUEST BODY PARAMETER. File format for the validation results.
+   * @param mediaType File format for the validation results.
    */
   @PostMapping(value = "xml-catalog")
   public Object getXmlCatalogXmlValidation(
-      @RequestPart MultipartFile file,
+      @Parameter(name = "file", description = "An XML catalog file.")
+      @RequestPart(name = "file") MultipartFile file,
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
     TestReport results = new TestReport();
@@ -115,11 +118,12 @@ public class ValidationController {
    * message catalog schema.
    *
    * @param file An IEPD / message catalog instance file
-   * @param mediaType REQUEST BODY PARAMETER. File format for the validation results.
+   * @param mediaType File format for the validation results.
    */
   @PostMapping(value = "message-catalog")
   public Object getMessageCatalogXmlValidation(
-      @RequestPart MultipartFile file,
+      @Parameter(name = "file", description = "An IEPD or message catalog instance file.")
+      @RequestPart(name = "file") MultipartFile file,
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
 
@@ -131,13 +135,14 @@ public class ValidationController {
 
   /**
    * Validate a CMF XML file against the NIEM CMF XML schema.
-
+   *
    * @param file A CMF XML file.
-   * @param mediaType REQUEST BODY PARAMETER. File format for the validation results.
+   * @param mediaType File format for the validation results.
    */
   @PostMapping(value = "cmf/xml")
   public Object getCmfXmlValidation(
-      @RequestPart MultipartFile file,
+      @Parameter(name = "file", description = "A CMF XML file.")
+      @RequestPart(name = "file") MultipartFile file,
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
 
@@ -161,11 +166,12 @@ public class ValidationController {
    * </ul>
    *
    * @param file A message specification or IEPD zip file.
-   * @param mediaType REQUEST BODY PARAMETER. File format for the validation results.
+   * @param mediaType File format for the validation results.
    */
   @PostMapping(value = "message-specification")
   public Object getMessageSpecificationValidation(
-      @RequestPart MultipartFile file,
+      @Parameter(name = "file", description = "A message specification or IEPD zip file.")
+      @RequestPart(name = "file") MultipartFile file,
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
 
@@ -179,12 +185,13 @@ public class ValidationController {
    * Validate one or more XML Schemas against the NIEM Naming and Design Rules (NDR).
    *
    * @param file XML Schema or zip file
-   * @param mediaType REQUEST BODY PARAMETER. File format for the validation results.
+   * @param mediaType File format for the validation results.
    */
   @PostMapping(value = "schemas/ndr")
   @ApiResponse(responseCode = "400", description = "Bad Request", content = @Content)
   public Object getSchemaNdrValidation(
-      @RequestPart MultipartFile file,
+      @Parameter(name = "file", description = "An XML Schema or zip file.")
+      @RequestPart(name = "file") MultipartFile file,
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
 

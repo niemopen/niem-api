@@ -84,7 +84,7 @@
         "operationId": "migrateCmf",
         "parameters": [
           {
-            "description": "[REQUEST BODY PARAMETER]\n     The version of the data model represented in the CMF file.",
+            "description": "The version of the data model represented in the CMF file.",
             "example": 3.1,
             "in": "query",
             "name": "from",
@@ -94,7 +94,7 @@
             }
           },
           {
-            "description": "[REQUEST BODY PARAMETER]\n     A more recent version of the data model to which the CMF file should be migrated.",
+            "description": "A more recent version of the data model to which the CMF file should be migrated.",
             "example": 5.2,
             "in": "query",
             "name": "to",
@@ -104,7 +104,7 @@
             }
           },
           {
-            "description": "[REQUEST BODY PARAMETER]\n     A steward identifier. Defaults to the NIEM steward identifier to migrate a NIEM subset.",
+            "description": "A steward identifier. Defaults to the NIEM steward identifier to migrate\n     a NIEM subset.",
             "example": "niem",
             "in": "query",
             "name": "stewardKey",
@@ -114,7 +114,7 @@
             }
           },
           {
-            "description": "[REQUEST BODY PARAMETER]\n     A model identifier for the CMF file. Defaults to the NIEM data model to migrate\n     a NIEM subset.",
+            "description": "A model identifier for the CMF file. Defaults to the NIEM\n     data model to migrate a NIEM subset.",
             "example": "model",
             "in": "query",
             "name": "modelKey",
@@ -5851,7 +5851,7 @@
         "operationId": "transformModel",
         "parameters": [
           {
-            "description": "[REQUEST BODY PARAMETER] The current model format of the input file.",
+            "description": "The current model format of the input file.",
             "in": "query",
             "name": "from",
             "required": true,
@@ -5864,7 +5864,7 @@
             }
           },
           {
-            "description": "[REQUEST BODY PARAMETER] The requested output format for the transformation.",
+            "description": "The requested output format for the transformation.",
             "in": "query",
             "name": "to",
             "required": true,
@@ -5930,7 +5930,7 @@
         "operationId": "getCmfXmlValidation",
         "parameters": [
           {
-            "description": "REQUEST BODY PARAMETER. File format for the validation results.",
+            "description": "File format for the validation results.",
             "in": "query",
             "name": "mediaType",
             "required": false,
@@ -5993,7 +5993,7 @@
         "operationId": "getXmlValidation",
         "parameters": [
           {
-            "description": "REQUEST BODY PARAMETER. File format for the validation results.",
+            "description": "File format for the validation results.",
             "in": "query",
             "name": "mediaType",
             "required": false,
@@ -6062,7 +6062,7 @@
         "operationId": "getMessageCatalogXmlValidation",
         "parameters": [
           {
-            "description": "REQUEST BODY PARAMETER. File format for the validation results.",
+            "description": "File format for the validation results.",
             "in": "query",
             "name": "mediaType",
             "required": false,
@@ -6085,7 +6085,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "An IEPD / message catalog instance file"
+                    "description": "An IEPD or message catalog instance file."
                   }
                 },
                 "required": [
@@ -6125,7 +6125,7 @@
         "operationId": "getMessageSpecificationValidation",
         "parameters": [
           {
-            "description": "REQUEST BODY PARAMETER. File format for the validation results.",
+            "description": "File format for the validation results.",
             "in": "query",
             "name": "mediaType",
             "required": false,
@@ -6188,7 +6188,7 @@
         "operationId": "getSchemaNdrValidation",
         "parameters": [
           {
-            "description": "REQUEST BODY PARAMETER. File format for the validation results.",
+            "description": "File format for the validation results.",
             "in": "query",
             "name": "mediaType",
             "required": false,
@@ -6211,7 +6211,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "XML Schema or zip file"
+                    "description": "An XML Schema or zip file."
                   }
                 },
                 "required": [
@@ -6314,7 +6314,7 @@
         "operationId": "getXmlCatalogXmlValidation",
         "parameters": [
           {
-            "description": "REQUEST BODY PARAMETER. File format for the validation results.",
+            "description": "File format for the validation results.",
             "in": "query",
             "name": "mediaType",
             "required": false,
@@ -7312,6 +7312,7 @@
           },
           "email": {
             "type": "string",
+            "format": "email",
             "description": "An electronic mailing address by which a person or organization may be\n contacted.",
             "example": "information@niem.gov"
           },
@@ -7386,7 +7387,10 @@
             "example": "Subproperty"
           },
           "definition": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "deprecated": {
             "type": "boolean"
@@ -7694,7 +7698,7 @@
           "localID": {
             "type": "string",
             "description": "An identifier, unique within its immediate scope.  For a version, this is the same as the versionNumber field (unique within its model).",
-            "example": 1.1
+            "example": "1.1"
           },
           "model": {
             "type": "object",
@@ -7745,7 +7749,7 @@
           "versionNumber": {
             "type": "string",
             "description": "A number which identifies a version of a model, such as \"5.2\" or \"1.0.1\".",
-            "example": 1.1
+            "example": "1.1"
           }
         }
       },

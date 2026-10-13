@@ -235,22 +235,15 @@ Known issues:
 
 - [ ] Project properties not expanded during `generateOpenApiDocs` gradle task.
 
-The task to build the OpenAPI JSON file, which is generated and included in the `docs/` folder, is not pulling environment variables used by the Spring profiles from the `.env` file.
+The OpenAPI task imports the root `.env` file using an absolute project path for its forked Spring Boot process. Credentials remain external to the generated documentation and source code.
 
-Create a `openapi` profile to set the database URL, username and password, or change the active profile argument in `build.gradle`'s `openApi` task custom boot run settings.
+- [x] Request body parameters.
 
-- [ ] Request body parameters.
+  Uploaded files for transform, migration, and validation endpoints are represented as multipart request-body parts using `@RequestPart`. Operation controls such as `from`, `to`, `stewardKey`, `modelKey`, and `mediaType` remain URL query parameters using `@RequestParam`.
 
-  OpenAPI annotation `@RequestParam` should be able to be used for request body parameters for endpoints that consume multipart form data.  These instead are being generated as query parameters in the OpenAPI documentation.
+  Explicit OpenAPI metadata is used for uploaded files; scalar query parameter descriptions are sourced from method Javadocs where supported.
 
-  `@RequestPart` can be used to document request body parameters, but has the following drawbacks when compared to `@RequestParam`:
-
-  - Allowable values are not listed in the OpenAPI documentation for params with an enum type.  These parameters are simply marked as strings.
-  - Default values are not listed.
-  - Example values are not listed.
-  - Type conversion in the controllers for parameters types besides Strings or multipart files is not automatically handled.
-
-  To simplify the code, the `@RequestParam` annotation is being used despite the incorrect marking of request body parameters as query parameters.  Additional documentation has been added to each of the parameters as the simplest workaround.
+  This preserves enum conversion, examples, defaults, and existing client request shapes.
 
 ### Lombok
 

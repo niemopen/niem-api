@@ -2,7 +2,7 @@ plugins {
   id 'application'
 	id 'java'
   id 'groovy'
-  id "com.github.ben-manes.versions" version "0.52.0"
+  id "io.github.ben-manes.versions" version "0.66.0"
   id "io.freefair.lombok" version "8.14"
 	id 'io.spring.dependency-management' version '1.1.7'
   id 'org.springdoc.openapi-gradle-plugin' version '1.9.0'
@@ -13,7 +13,6 @@ plugins {
 group = 'gov.niem.tools'
 version = '2.0'
 project.ext.draft = '2.0-alpha09-SNAPSHOT'
-project.ext['hibernate.version'] = '7.1.6.Final'
 
 application {
   mainClass = 'gov.niem.tools.api.Application'
@@ -69,7 +68,7 @@ dependencies {
   implementation project(':lib-cmf')
   implementation project(':lib-util')
 
-  implementation platform('org.hibernate.search:hibernate-search-platform-bom:8.1.2.Final')
+  implementation platform('org.hibernate.search:hibernate-search-platform-bom:8.4.0.Final')
 
   implementation 'com.fasterxml.jackson.core:jackson-core'
   implementation 'com.fasterxml.jackson.core:jackson-databind'

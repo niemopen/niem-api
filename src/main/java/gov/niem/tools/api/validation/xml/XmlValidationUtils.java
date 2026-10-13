@@ -1,9 +1,10 @@
 package gov.niem.tools.api.validation.xml;
 
-import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.validation.ValidationUtils;
 
 import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,14 +22,20 @@ public class XmlValidationUtils extends ValidationUtils {
    */
   public static String getRelativePath(String pathString) throws IOException {
 
-    String relativePath = FileUtils
-        .file(pathString)
-        .toString()
-        .replaceAll("%20", " ")
-        .replaceAll("\\\\", "/")
-        .replace("file:///", "")
-        .replace("file://", "")
-        .replace("file:/", "");
+    String relativePath = pathString.replace("%20", " ");
+    if (relativePath.startsWith("file:")) {
+      try {
+        relativePath = Path.of(URI.create(relativePath)).toString();
+      }
+      catch (IllegalArgumentException exception) {
+        relativePath = relativePath.replaceFirst("^file:/+", "/");
+      }
+    }
+
+    relativePath = relativePath.replaceAll("\\\\", "/");
+    if (relativePath.matches("^/[A-Za-z]:/.*")) {
+      relativePath = relativePath.substring(1);
+    }
 
     Matcher matcher = pattern.matcher(relativePath);
     if (matcher.find()) {

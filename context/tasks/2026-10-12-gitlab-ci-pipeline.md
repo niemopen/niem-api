@@ -32,9 +32,10 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [x] Changed deployment to use candidate containers and retain the previous container until the candidate is healthy.
 - [x] Added rollback behavior for candidate startup, health, and container-promotion failures.
 - [x] Added post-deployment checks for Actuator health, `/version`, and `/stewards/count`.
+- [x] Made application-log and deployment-status jobs manual, optional, and independent so operators can inspect the deployment before or after a restart or failed deployment.
 - [x] Added VS Code YAML support for GitLab's `!reference` tag through `yaml.customTags`.
 - [x] Added GitLab's stable SAST, secret detection, SBOM-based dependency scanning, container scanning, and browser DAST templates to the custom pipeline instead of enabling the full Auto DevOps pipeline.
-- [x] Scheduled container scanning after publication and configured it to scan the external Artifactory image with license reporting enabled.
+- [x] Scheduled post-deployment smoke testing before parallel container scanning and DAST, with container scanning configured to scan the external Artifactory image and report licenses.
 - [x] Restricted DAST to staging pipelines and required the environment-scoped `DAST_TARGET_URL` variable; production is excluded.
 
 ## Current Behavior
@@ -61,6 +62,8 @@ This task records the GitLab CI/CD review, test-stage implementation, Java 25 co
 - [ ] `semgrep-sast` confirmed the runner mismatch: the shell executor ignored the template image and failed because `/analyzer` was unavailable; all included security jobs must be assigned to the Docker/Kubernetes security runner.
 - [x] Corrected the Docker health-check command after the first dev container build showed that the runner's Podman version does not accept Docker's `CMD-SHELL` health-check type.
 - [x] Confirmed that the `dev` container-build job succeeds with the Artifactory Java 25 base image and the Podman-compatible health check.
+- [x] Diagnosed the first staging candidate startup failure as a TCP connection timeout from the staging container.
+- [x] Removed deployment pre-script commands that deleted the existing container before the candidate rollback flow could inspect and retain it.
 - [x] Confirmed the Hibernate ORM/Envers `7.1.6.Final` compatibility pin resolves the earlier `PostInsertEvent.getSession()` failures; a forced fresh `cleanTest test` run passed.
 - [ ] The health check has not yet been verified against the final Artifactory base image.
 

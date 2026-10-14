@@ -10,10 +10,10 @@ stages:
   - build
   - test
   - publish
-  - container_scan
   - deploy
-  - dast
   - admin
+  - post_deploy_testing
+  - post_deploy_security
 
 workflow:
   rules:
@@ -155,7 +155,7 @@ check-container-build:
     - if: '$CI_COMMIT_BRANCH == "dev"'
 
 container_scanning:
-  stage: container_scan
+  stage: post_deploy_security
   environment: $CI_COMMIT_BRANCH
   dependencies: []
   rules:
@@ -171,7 +171,7 @@ container_scanning:
     CS_INCLUDE_LICENSES: "true"
 
 dast:
-  stage: dast
+  stage: post_deploy_security
   environment: $CI_COMMIT_BRANCH
   dependencies: []
   rules:
@@ -282,7 +282,6 @@ deploy:
     - printf '%s' "$ARTIFACTORY_TOKEN" | podman --remote -c $SERVER login
           --username "$ARTIFACTORY_USER" --password-stdin "$ARTIFACTORY_URL"
     - podman --remote -c $SERVER pull $IMAGE_FULL_NAME
-    - podman --remote -c $SERVER rm -f $CONTAINER || true
 
 deploy-local-image:
   extends: .deploy-template
@@ -300,7 +299,6 @@ deploy-local-image:
   before_script:
     - echo $IMAGE_FULL_NAME
     - podman --remote -c $SERVER image inspect $IMAGE_FULL_NAME
-    - podman --remote -c $SERVER rm -f $CONTAINER || true
 
 .restart-template:
   stage: deploy
@@ -334,7 +332,7 @@ restart-app:
       allow_failure: true
 
 check-smoke-test:
-  stage: admin
+  stage: post_deploy_testing
   environment: $CI_COMMIT_BRANCH
   needs:
     - job: deploy
@@ -368,6 +366,43 @@ check-smoke-test:
       podman --remote -c "$SERVER" exec "$CONTAINER" \
         wget -q -O - "$API_BASE_URL/stewards/count" >/dev/null
 
+diagnose-staging-database:
+  stage: admin
+  environment: staging
+  needs: []
+  dependencies: []
+  resource_group: deployment-staging
+  tags:
+    - $SHELL
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
+  script:
+    - |
+      DIAGNOSTIC_RESULT=0
+      for NETWORK_MODE in host default; do
+        NETWORK_OPTION=""
+        if [ "$NETWORK_MODE" = "host" ]; then
+          NETWORK_OPTION="--network=host"
+        fi
+
+        echo "Testing PostgreSQL reachability using $NETWORK_MODE networking"
+        if ! podman --remote -c "$SERVER" run --rm \
+          --name "niem-api-db-diagnostic-${CI_PIPELINE_ID}-${NETWORK_MODE}" \
+          $NETWORK_OPTION \
+          --entrypoint /bin/sh \
+          "$IMAGE_FULL_NAME" \
+          -c 'busybox nc -w 5 postgresql.icl.gtri.org 5432 </dev/null'; then
+          echo "PostgreSQL TCP probe failed using $NETWORK_MODE networking"
+          DIAGNOSTIC_RESULT=1
+        else
+          echo "PostgreSQL TCP probe succeeded using $NETWORK_MODE networking"
+        fi
+      done
+
+      exit "$DIAGNOSTIC_RESULT"
+
 show-app-logs:
   stage: admin
   environment: $CI_COMMIT_BRANCH
@@ -377,8 +412,14 @@ show-app-logs:
     - $SHELL
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
     - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
+      allow_failure: true
     - if: '$CI_COMMIT_BRANCH == "mep"'
+      when: manual
+      allow_failure: true
   script:
     - podman --remote -c $SERVER logs --tail 1000 $CONTAINER
 
@@ -387,13 +428,18 @@ show-deployment-status:
   environment: $CI_COMMIT_BRANCH
   dependencies: []
   needs: []
-  when: manual
   tags:
     - $SHELL
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
     - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
+      allow_failure: true
     - if: '$CI_COMMIT_BRANCH == "mep"'
+      when: manual
+      allow_failure: true
   script:
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all

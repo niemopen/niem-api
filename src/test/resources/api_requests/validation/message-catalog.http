@@ -29,6 +29,14 @@ Content-Type: application/xml
 < {{pass_file_3}}
 --{{boundary}}--
 
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const { assertValidationReport } = require("../support/validation-report.cjs");
+  assertValidationReport(test, response, "passed");
+}}
+
 
 ### 3.0 Message Catalog Validation - Fail test case
 
@@ -41,6 +49,14 @@ Content-Type: application/xml
 
 < {{fail_file_3}}
 --{{boundary}}--
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const { assertValidationReport } = require("../support/validation-report.cjs");
+  assertValidationReport(test, response, "failed");
+}}
 
 
 ### 5.0 Message Catalog Validation - Pass test case
@@ -55,6 +71,14 @@ Content-Type: application/xml
 < {{pass_file_5}}
 --{{boundary}}--
 
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const { assertValidationReport } = require("../support/validation-report.cjs");
+  assertValidationReport(test, response, "passed");
+}}
+
 
 ### 5.0 Message Catalog Validation - Fail test case
 
@@ -67,3 +91,11 @@ Content-Type: application/xml
 
 < {{fail_file_5}}
 --{{boundary}}--
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const { assertValidationReport } = require("../support/validation-report.cjs");
+  assertValidationReport(test, response, "failed");
+}}

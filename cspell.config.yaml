@@ -9,6 +9,7 @@ words:
   - BARTHELEMY
   - BASSAS
   - BOUVET
+  - browsable
   - BURKINA
   - CABO
   - CAICOS
@@ -41,6 +42,7 @@ words:
   - EUSTATIUS
   - FASO
   - fasterxml
+  - fileset
   - fips
   - fkey
   - foojay
@@ -56,6 +58,8 @@ words:
   - HIKARI
   - Hmmss
   - HOWLAND
+  - httpjunitreport
+  - httpyac
   - ISLAS
   - jandex
   - Javadocs
@@ -75,15 +79,18 @@ words:
   - MARINO
   - MAYEN
   - MCP
+  - mkdirs
   - mmucc
   - NAVASSA
   - ndex
   - NDR
   - nillability
+  - noframes
   - notimestamp
   - NOTNIEM
   - NUMKINDS
   - OBJECTPROPERTY
+  - opencode
   - OTHERNIEM
   - pageable
   - PARACEL
@@ -105,7 +112,10 @@ words:
   - subproperties
   - Subproperty
   - svrl
+  - taskdef
+  - taskdefs
   - therapi
+  - todir
   - TOKELAU
   - Transactionally
   - TROMELIN
@@ -118,6 +128,7 @@ words:
   - whitespaces
   - wonka
   - worktree
+  - Xalan
   - Xdoclint
   - Xlint
   - xmlresolver

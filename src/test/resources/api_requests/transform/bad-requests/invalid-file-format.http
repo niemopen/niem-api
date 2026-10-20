@@ -6,7 +6,8 @@
 @from = {{format_cmf}}
 @to = {{format_cmf}}
 @filename = CrashDriver.pdf
-@file = ../../../transform/{{filename}}
+@source_filename = CrashDriver-5.0.cmf.xml
+@file = ../../../transform/{{source_filename}}
 
 POST {{url}}?from={{from}}&to={{to}}
 Content-Type: multipart/form-data; boundary={{boundary}}
@@ -17,3 +18,15 @@ Content-Type: application/xml
 
 < {{file}}
 --{{boundary}}--
+
+?? status == 400
+?? header content-type includes application/problem+json
+
+{{
+  const assert = require("assert");
+
+  test("reports the invalid input extension", () => {
+    assert.equal(response.parsedBody.status, 400);
+    assert.match(response.parsedBody.detail, /\.pdf is not a valid input/);
+  });
+}}

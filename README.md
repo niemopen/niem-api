@@ -71,15 +71,15 @@ Search models stored in the application's database, which includes the NIEM refe
 
 Property search features include:
 
-| Feature    | Description |
-|:---------- |:----------- |
+| Feature | Description |
+| --- | --- |
 | NIEM version number | Search across all models based on a specific version of NIEM to find interoperable results. |
-| token      | Search for full tokens in component names and definitions with stemming. <br/> Example: "arm" returns property names with "Arm", "Armed", and "Arming" but does not return "Alarm", "Firearm", "Harm", etc. |
-| substring  | Search for partial text in component names and definitions. <br/> Example: "arm" returns property names with "Arm", "Armed", "Arming", "Alarm", "Firearm", "Harm", etc. |
-| prefix     | Filter results on the given prefix(es) |
-| type       | Filter results by substring matching on one of the given types. <br/> Example: An array with "text", "boolean" values matches properties with types that include nc:TextType and niem-xs:boolean |
+| token | Search for full tokens in component names and definitions with stemming. <br/> Example: "arm" returns property names with "Arm", "Armed", and "Arming" but does not return "Alarm", "Firearm", "Harm", etc. |
+| substring | Search for partial text in component names and definitions. <br/> Example: "arm" returns property names with "Arm", "Armed", "Arming", "Alarm", "Firearm", "Harm", etc. |
+| prefix | Filter results on the given prefix(es) |
+| type | Filter results by substring matching on one of the given types. <br/> Example: An array with "text", "boolean" values matches properties with types that include nc:TextType and niem-xs:boolean |
 | isAbstract | Return abstract or concrete (non-abstract) properties |
-| isElement  | Return elements or attributes |
+| isElement | Return elements or attributes |
 
 ### Transformations
 
@@ -181,6 +181,80 @@ Run the application:
 ```sh
 ./gradlew bootRun
 ```
+
+### HTTP request checks
+
+See the [testing matrix](context/TESTING.md) for the purpose and current status of Java tests, HTTP request checks, smoke tests, JUnit reporting, and known gaps.
+
+The committed HTTP request files under `src/test/resources/api_requests/` can be run locally with httpYac. Install the pinned Node development dependency first:
+
+```sh
+npm install
+```
+
+Run the initial read-only smoke checks against the local API or a configured environment:
+
+```sh
+npm run http:test:smoke -- --env localhost
+npm run http:test:smoke -- --env prod
+```
+
+Run the parameterized CMF validation format check. This command uses response output because CSV download responses need their bodies available to the httpYac assertions:
+
+```sh
+npm run http:test:validation-formats -- --env localhost
+```
+
+Run the assertion-backed validation and intentional-error request checks:
+
+```sh
+npm run http:test:assertions -- --env localhost
+```
+
+Generate a complete JUnit report for the JSON/CSV validation check, including CSV attachment assertions. The report is saved to `build/reports/http/http-validation-formats.xml`:
+
+```sh
+npm run http:test:validation-formats:junit -- --env localhost
+```
+
+Run the deterministic XSD golden-file check:
+
+```sh
+npm run http:test:golden -- --env localhost
+```
+
+Run the non-template request collection, excluding the dedicated smoke checks:
+
+```sh
+npm run http:test:full -- --env localhost
+```
+
+The full request collection still includes intentional negative cases, but those requests need explicit expected-result assertions before they should be treated as blocking tests.
+
+Generate JUnit XML for a test-report viewer or CI artifact. The report is saved to `build/reports/http/http-tests.xml`:
+
+```sh
+npm run http:test:junit -- --env localhost
+```
+
+Convert the generated httpYac XML reports into a local HTML page:
+
+```sh
+./gradlew httpJunitHtml
+```
+
+Open `build/reports/http/html/junit-noframes.html` in a browser.
+
+Run the curated httpYac tests through Gradle. The default environment is `localhost`; override it with `-PhttpEnv=prod`:
+
+```sh
+./gradlew httpTest -PhttpEnv=localhost
+./gradlew httpTestJunit -PhttpEnv=localhost
+```
+
+Staging deployment checks require the non-secret GitLab variables `HTTP_EXPECTED_CMF_VERSION`, `HTTP_EXPECTED_CMFTOOL_VERSION`, and `HTTP_EXPECTED_CMF_TO_XSD`. The last value is either `pass` or `known-failure`.
+
+The root `package.json` is the dedicated private Node package for the httpYac request tests; there is no separate package file under `src/test/resources/api_requests/`. The shared non-secret environments and deployment expectations are defined in `.httpyac.json`. Keep credentials in ignored environment files or CI variables. Requests without explicit httpYac assertions are execution checks; add status, header, body, or script assertions when the response itself is part of the test contract.
 
 ### Search index startup
 
@@ -331,7 +405,7 @@ Comment out the following dependency in `lib-cmf/build.gradle` and `lib-util/bui
 ### Dependencies and plugins
 
 | Library | License | Description |
-|:------- |:------- |:----------- |
+| ------- | ------- | ----------- |
 | [com.github.ben-manes.versions](https://plugins.gradle.org/plugin/com.github.ben-manes.versions) | Apache 2.0 | Gradle plugin that provides tasks for discovering dependency updates. |
 | [io.freefair.lombok](https://plugins.gradle.org/plugin/io.freefair.lombok) | MIT | Automatic lombok and delombok configuration |
 | [io.spring.dependency-management](https://plugins.gradle.org/plugin/io.spring.dependency-management) | Apache 2.0 | A Gradle plugin that provides Maven-like dependency management functionality |

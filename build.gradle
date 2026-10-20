@@ -61,6 +61,10 @@ repositories {
 	mavenCentral()
 }
 
+configurations {
+  httpJunitReport
+}
+
 dependencies {
 
   implementation project(':app-cmftool')
@@ -120,7 +124,11 @@ dependencies {
 
   annotationProcessor 'com.github.therapi:therapi-runtime-javadoc-scribe:0.15.0'
 
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+  httpJunitReport 'org.apache.ant:ant:1.10.18'
+  httpJunitReport 'org.apache.ant:ant-junit:1.10.18'
+  httpJunitReport 'xalan:xalan:2.7.3'
 }
 
 compileJava {
@@ -162,6 +170,78 @@ processResources {
 
 test {
 	useJUnitPlatform()
+}
+
+def npmExecutable = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
+def httpEnvironment = providers.gradleProperty('httpEnv').orElse('localhost')
+
+def registerHttpNpmTask = { String taskName, String npmScript, String description ->
+  tasks.register(taskName, Exec) {
+    group = 'verification'
+    description = description
+    commandLine npmExecutable, 'run', npmScript, '--', '--env', httpEnvironment.get()
+  }
+}
+
+tasks.register('httpTest') {
+  group = 'verification'
+  description = 'Runs the curated assertion-backed httpYac request tests'
+  dependsOn tasks.named('httpTestAssertions')
+}
+
+registerHttpNpmTask('httpTestFull', 'http:test:full', 'Runs the full non-template httpYac request collection')
+registerHttpNpmTask('httpTestSmoke', 'http:test:smoke', 'Runs the httpYac smoke request tests')
+registerHttpNpmTask('httpTestValidationFormats', 'http:test:validation-formats', 'Runs the parameterized validation-format httpYac tests')
+registerHttpNpmTask('httpTestGolden', 'http:test:golden', 'Runs the httpYac golden-file tests')
+registerHttpNpmTask('httpTestNegative', 'http:test:negative', 'Runs the invalid-CMF httpYac test')
+registerHttpNpmTask('httpTestAssertions', 'http:test:assertions', 'Runs the curated assertion-backed httpYac request tests')
+registerHttpNpmTask('httpTestJunit', 'http:test:junit', 'Runs the full httpYac request collection and writes JUnit XML')
+registerHttpNpmTask('httpTestSmokeJunit', 'http:test:smoke:junit', 'Runs the httpYac smoke tests and writes JUnit XML')
+registerHttpNpmTask('httpTestGoldenJunit', 'http:test:golden:junit', 'Runs the httpYac golden tests and writes JUnit XML')
+registerHttpNpmTask('httpTestNegativeJunit', 'http:test:negative:junit', 'Runs the invalid-CMF test and writes JUnit XML')
+registerHttpNpmTask('httpTestAssertionsJunit', 'http:test:assertions:junit', 'Runs assertion-backed tests and writes JUnit XML')
+registerHttpNpmTask('httpTestValidationFormatsJunit', 'http:test:validation-formats:junit', 'Runs validation-format tests and writes JUnit XML')
+
+tasks.register('httpJunitHtml') {
+  group = 'verification'
+  description = 'Generates a browsable HTML report from httpYac JUnit XML reports'
+
+  doLast {
+    def reportDirectory = layout.buildDirectory.dir('reports/http').get().asFile
+    def inputDirectory = layout.buildDirectory.dir('tmp/http-junit-report/input').get().asFile
+    def htmlDirectory = new File(reportDirectory, 'html')
+
+    if (!reportDirectory.exists()) {
+      throw new GradleException("No httpYac report directory exists: ${reportDirectory}")
+    }
+
+    delete inputDirectory
+    inputDirectory.mkdirs()
+
+    fileTree(reportDirectory).matching {
+      include 'http-*.xml'
+    }.files.each { reportFile ->
+      def document = new groovy.xml.XmlParser().parse(reportFile)
+      def suites = document.name() == 'testsuites' ? document.testsuite : [document]
+
+      suites.eachWithIndex { suite, index ->
+        def suiteFile = new File(inputDirectory, "${reportFile.name}-${index}.xml")
+        suiteFile.text = groovy.xml.XmlUtil.serialize(suite)
+      }
+    }
+
+    ant.taskdef(
+      name: 'httpjunitreport',
+      classname: 'org.apache.tools.ant.taskdefs.optional.junit.XMLResultAggregator',
+      classpath: configurations.httpJunitReport.asPath
+    )
+    ant.httpjunitreport(todir: reportDirectory) {
+      fileset(dir: inputDirectory) {
+        include(name: '*.xml')
+      }
+      report(format: 'noframes', todir: htmlDirectory)
+    }
+  }
 }
 
 // CHECKSTYLE SUPPORT *************************************

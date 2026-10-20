@@ -5,10 +5,18 @@
 
 @from = {{format_cmf}}
 @to = {{format_rdf}}
-@filename = CrashDriver-5.0.cmf.xml
-@file = ../../../transform/{{filename}}
 
 POST {{url}}?from={{from}}&to={{to}}
 Content-Type: multipart/form-data; boundary={{boundary}}
 
 --{{boundary}}--
+
+{{
+  const assert = require("assert");
+
+  test("rejects a request without a file", () => {
+    const body = String(response.body || "");
+    const proxyRejectedRequest = body.includes("Request Rejected");
+    assert.ok(response.statusCode !== 200 || proxyRejectedRequest);
+  });
+}}

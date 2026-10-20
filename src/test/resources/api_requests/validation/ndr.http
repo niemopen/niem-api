@@ -26,6 +26,14 @@ Content-Type: application/zip
 < {{pass_file}}
 --{{boundary}}--
 
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const { assertValidationReport } = require("../support/validation-report.cjs");
+  assertValidationReport(test, response, "passed");
+}}
+
 
 ### NDR Validation - Fail test case
 
@@ -38,3 +46,11 @@ Content-Type: application/zip
 
 < {{fail_file}}
 --{{boundary}}--
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const { assertValidationReport } = require("../support/validation-report.cjs");
+  assertValidationReport(test, response, "failed");
+}}

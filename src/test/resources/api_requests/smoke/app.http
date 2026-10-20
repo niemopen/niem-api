@@ -1,0 +1,35 @@
+
+### App version
+GET {{baseUrl}}/version
+?? status == 200
+?? header content-type includes text/plain
+
+### Supported CMF tool version
+GET {{baseUrl}}/version/cmftool
+?? status == 200
+?? header content-type includes text/plain
+
+{{
+  const assert = require("assert");
+
+  test("reports the expected CMF Tool version", () => {
+    if (typeof expectedCmftoolVersion === "string") {
+      assert.equal(String(response.body).trim(), expectedCmftoolVersion);
+    }
+  });
+}}
+
+### Supported CMF version
+GET {{baseUrl}}/version/cmf
+?? status == 200
+?? header content-type includes text/plain
+
+{{
+  const assert = require("assert");
+
+  test("reports the expected CMF version", () => {
+    if (typeof expectedCmfVersion === "string") {
+      assert.equal(String(response.body).trim(), expectedCmfVersion);
+    }
+  });
+}}

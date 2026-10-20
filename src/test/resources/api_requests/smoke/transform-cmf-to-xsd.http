@@ -1,0 +1,49 @@
+
+### CMF to XSD transformation
+@filename = CrashDriver-5.0.cmf.xml
+@file = ../../transform/{{filename}}
+@golden = ../../transform/CrashDriver-5.0.zip
+
+POST {{baseUrl}}/transforms/models?from={{format_cmf}}&to={{format_xsd}}
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="file"; filename="{{filename}}"
+Content-Type: application/xml
+
+< {{file}}
+--{{boundary}}--
+
+{{
+  const assert = require("assert");
+
+  test("matches the expected CMF-to-XSD deployment behavior", () => {
+    if (expectedCmfToXsd === "pass") {
+      assert.equal(response.statusCode, 200);
+      assert.ok(response.headers["content-type"].includes("application/zip"));
+      assert.ok(response.headers["content-disposition"].includes(".zip"));
+      assert.ok(response.rawBody);
+      assert.ok(response.rawBody.length > 4);
+      assert.equal(response.rawBody.subarray(0, 2).toString("ascii"), "PK");
+    }
+    else if (expectedCmfToXsd === "known-failure") {
+      assert.equal(response.statusCode, 500);
+      assert.equal(response.parsedBody.status, 500);
+      assert.match(response.parsedBody.message, /sdF/);
+    }
+    else {
+      throw new Error(`Unsupported expectedCmfToXsd value: ${expectedCmfToXsd}`);
+    }
+  });
+
+  if (expectedCmfToXsd === "pass") {
+    test("matches the semantic XSD ZIP golden file", () => {
+      const fs = require("fs");
+      const path = require("path");
+      const { assertZipContents } = require("../support/zip-golden.cjs");
+      const expected = fs.readFileSync(path.resolve(__dirname, golden));
+
+      assertZipContents(response.rawBody, expected);
+    });
+  }
+}}

@@ -1,0 +1,32 @@
+
+# @title XSD to XSD golden-file comparison
+@filename = niem-core-5.0.xsd
+@file = ../../transform/{{filename}}
+@golden = ../../transform/niem-core-5.0.output.xsd
+
+POST {{baseUrl}}/transforms/models?from={{format_xsd}}&to={{format_xsd}}
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="file"; filename="{{filename}}"
+Content-Type: application/xml
+
+< {{file}}
+--{{boundary}}--
+
+?? status == 200
+?? header content-type includes application/xml
+?? header content-disposition includes .xsd
+
+{{
+  const assert = require("assert");
+  const fs = require("fs");
+  const path = require("path");
+
+  const normalize = value => String(value).replace(/\r\n/g, "\n").trimEnd();
+  const expected = fs.readFileSync(path.resolve(__dirname, golden), "utf8");
+
+  test("matches the XSD golden file", () => {
+    assert.strictEqual(normalize(response.body), normalize(expected));
+  });
+}}

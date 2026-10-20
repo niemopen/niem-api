@@ -1,0 +1,32 @@
+
+# @title CMF to CMF golden-file comparison
+@filename = niem-core-5.0.cmf.xml
+@file = ../../transform/{{filename}}
+@golden = ../../transform/{{filename}}
+
+POST {{baseUrl}}/transforms/models?from={{format_cmf}}&to={{format_cmf}}
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="file"; filename="{{filename}}"
+Content-Type: application/xml
+
+< {{file}}
+--{{boundary}}--
+
+?? status == 200
+?? header content-type includes application/xml
+?? header content-disposition includes .cmf.xml
+
+{{
+  const assert = require("assert");
+  const fs = require("fs");
+  const path = require("path");
+
+  const normalize = value => String(value).replace(/\r\n/g, "\n").trimEnd();
+  const expected = fs.readFileSync(path.resolve(__dirname, golden), "utf8");
+
+  test("matches the CMF golden file", () => {
+    assert.strictEqual(normalize(response.body), normalize(expected));
+  });
+}}

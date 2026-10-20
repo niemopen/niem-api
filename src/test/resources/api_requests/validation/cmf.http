@@ -14,11 +14,13 @@
 @fail_filename = CrashDriver-5.0-invalid.cmf.xml
 @fail_file = ../../{{dir}}/{{fail_filename}}
 
-@unsupported_version_filename = CrashDriver-0.6.cmf.xml
-@unsupported_version_file = ../../transform/{{unsupported_version_filename}}
+@unsupported_version_filename = CrashDriver-5.0-0.6.cmf.xml
+@unsupported_version_source_filename = CrashDriver-5.0-0.6.cmf.xml
+@unsupported_version_file = ../../transform/{{unsupported_version_source_filename}}
 
-@invalid_format_filename = CrashDriver.ttl
-@invalid_format_file = ../../transform/{{invalid_format_filename}}
+@invalid_format_filename = CrashDriver-5.0.ttl
+@invalid_format_source_filename = CrashDriver-5.0.ttl
+@invalid_format_file = ../../transform/{{invalid_format_source_filename}}
 
 ### CMF Validation - Pass test case
 
@@ -31,6 +33,17 @@ Content-Type: application/xml
 
 < {{pass_file}}
 --{{boundary}}--
+
+?? status == 200
+?? header content-type includes text/csv
+
+{{
+  const assert = require("assert");
+
+  test("returns a CMF validation CSV report", () => {
+    assert.ok(String(response.body).includes("testId,status,entity"));
+  });
+}}
 
 
 ### CMF Validation - Fail test case
@@ -45,6 +58,17 @@ Content-Type: application/xml
 < {{fail_file}}
 --{{boundary}}--
 
+?? status == 200
+?? header content-type includes text/csv
+
+{{
+  const assert = require("assert");
+
+  test("returns failed CMF validation results", () => {
+    assert.ok(String(response.body).includes("error"));
+  });
+}}
+
 
 ### CMF Validation - Unsupported CMF version
 
@@ -57,6 +81,18 @@ Content-Type: application/xml
 
 < {{unsupported_version_file}}
 --{{boundary}}--
+
+?? status == 400
+?? header content-type includes application/problem+json
+
+{{
+  const assert = require("assert");
+
+  test("reports the unsupported CMF version", () => {
+    assert.equal(response.parsedBody.status, 400);
+    assert.match(response.parsedBody.detail, /Only CMF version 1\.0(?:\.0)? is currently supported/);
+  });
+}}
 
 ### CMF Validation - Test exception handling when expecting a CSV response
 
@@ -71,6 +107,18 @@ Content-Type: application/xml
 < {{unsupported_version_file}}
 --{{boundary}}--
 
+?? status == 400
+?? header content-type includes application/problem+json
+
+{{
+  const assert = require("assert");
+
+  test("reports the unsupported CMF version for CSV requests", () => {
+    assert.equal(response.parsedBody.status, 400);
+    assert.match(response.parsedBody.detail, /Only CMF version 1\.0(?:\.0)? is currently supported/);
+  });
+}}
+
 
 ### CMF Validation - Invalid file format
 
@@ -83,3 +131,15 @@ Content-Type: application/xml
 
 < {{invalid_format_file}}
 --{{boundary}}--
+
+?? status == 400
+?? header content-type includes application/problem+json
+
+{{
+  const assert = require("assert");
+
+  test("reports the invalid CMF file extension", () => {
+    assert.equal(response.parsedBody.status, 400);
+    assert.match(response.parsedBody.detail, /not an accepted file extension for CMF files/);
+  });
+}}

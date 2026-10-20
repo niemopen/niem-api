@@ -1,0 +1,39 @@
+
+# @title CMF validation response formats
+# @loop for mediaType of mediaTypes
+# @name cmfValidation
+@filename = CrashDriver-5.0.cmf.xml
+@file = ../../validation/xml/cmf/{{filename}}
+
+POST {{baseUrl}}/validation/cmf/xml?mediaType={{mediaType}}
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="file"; filename="{{filename}}"
+Content-Type: application/xml
+
+< {{file}}
+--{{boundary}}--
+
+?? status == 200
+
+{{
+  const assert = require("assert");
+  const expectedContentTypes = {
+    json: "application/json",
+    csv: "text/csv"
+  };
+
+  test(`returns a ${mediaType} validation report`, () => {
+    assert.ok(response.headers["content-type"].includes(expectedContentTypes[mediaType]));
+
+    if (mediaType === "json") {
+      assert.ok(Array.isArray(response.parsedBody.tests));
+      assert.equal(typeof response.parsedBody.comment, "string");
+    }
+    else {
+      assert.ok(response.headers["content-disposition"].includes(".csv"));
+      assert.ok(String(response.body).includes("testId,status,entity"));
+    }
+  });
+}}

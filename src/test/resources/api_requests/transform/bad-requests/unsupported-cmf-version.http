@@ -6,7 +6,8 @@
 @from = {{format_cmf}}
 @to = {{format_cmf}}
 @filename = CrashDriver-0.6.cmf.xml
-@file = ../../../transform/{{filename}}
+@source_filename = CrashDriver-5.0-0.6.cmf.xml
+@file = ../../../transform/{{source_filename}}
 
 POST {{url}}?from={{from}}&to={{to}}
 Content-Type: multipart/form-data; boundary={{boundary}}
@@ -17,3 +18,15 @@ Content-Type: application/xml
 
 < {{file}}
 --{{boundary}}--
+
+?? status == 400
+?? header content-type includes application/problem+json
+
+{{
+  const assert = require("assert");
+
+  test("reports the unsupported CMF version", () => {
+    assert.equal(response.parsedBody.status, 400);
+    assert.match(response.parsedBody.detail, /Only CMF version 1\.0(?:\.0)? is currently supported/);
+  });
+}}

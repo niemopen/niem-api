@@ -1,5 +1,5 @@
 
-### Transform Request - Body parameter "to" renamed as "wrong"
+### Transform Request - Required query parameter "to" renamed as "wrong"
 
 @url = {{baseUrl}}/transforms/models
 
@@ -8,16 +8,24 @@
 @filename = CrashDriver-5.0.cmf.xml
 @file = ../../../transform/{{filename}}
 
-POST {{url}}?from={{from}}&to={{to}}
+POST {{url}}?from={{from}}&wrong={{to}}
 Content-Type: multipart/form-data; boundary={{boundary}}
 
---{{boundary}}
-Content-Disposition: form-data; name="wrong"
-
-{{to}}
 --{{boundary}}
 Content-Disposition: form-data; name="file"; filename="{{filename}}"
 Content-Type: application/xml
 
 < {{file}}
 --{{boundary}}--
+
+?? status == 400
+?? header content-type includes application/problem+json
+
+{{
+  const assert = require("assert");
+
+  test("reports the missing transformation parameter", () => {
+    assert.equal(response.parsedBody.status, 400);
+    assert.equal(typeof response.parsedBody.detail, "string");
+  });
+}}

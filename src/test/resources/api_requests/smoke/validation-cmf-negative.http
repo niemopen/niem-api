@@ -1,0 +1,25 @@
+
+# @title Invalid CMF validation report
+@filename = CrashDriver-5.0-invalid.cmf.xml
+@file = ../../validation/xml/cmf/{{filename}}
+
+POST {{baseUrl}}/validation/cmf/xml?mediaType=json
+Content-Type: multipart/form-data; boundary={{boundary}}
+
+--{{boundary}}
+Content-Disposition: form-data; name="file"; filename="{{filename}}"
+Content-Type: application/xml
+
+< {{file}}
+--{{boundary}}--
+
+?? status == 200
+
+{{
+  const assert = require("assert");
+
+  test("reports a failed CMF validation", () => {
+    assert.ok(Array.isArray(response.parsedBody.tests));
+    assert.ok(response.parsedBody.tests.some(test => test.status !== "passed"));
+  });
+}}

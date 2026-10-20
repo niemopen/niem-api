@@ -36,6 +36,18 @@ variables:
   CONTAINER: $IMAGE-$PROFILE
   IMAGE_FULL_NAME: $ARTIFACTORY_URL/$ARTIFACTORY_REPO/$IMAGE:$PROFILE
 
+semgrep-sast:
+  tags:
+    - k8s-linux
+
+secret_detection:
+  tags:
+    - k8s-linux
+
+dependency-scanning:
+  tags:
+    - k8s-linux
+
 build-app-jar:
   stage: build
   environment: $CI_COMMIT_BRANCH
@@ -157,6 +169,8 @@ check-container-build:
 container_scanning:
   stage: post_deploy_security
   environment: $CI_COMMIT_BRANCH
+  tags:
+    - k8s-linux
   dependencies: []
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
@@ -173,6 +187,8 @@ container_scanning:
 dast:
   stage: post_deploy_security
   environment: $CI_COMMIT_BRANCH
+  tags:
+    - k8s-linux
   dependencies: []
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging" && $DAST_TARGET_URL'
@@ -365,6 +381,121 @@ check-smoke-test:
       # Confirm the API can execute a read-only database query
       podman --remote -c "$SERVER" exec "$CONTAINER" \
         wget -q -O - "$API_BASE_URL/stewards/count" >/dev/null
+
+.httpyac-post-deploy-template:
+  stage: post_deploy_testing
+  environment: $CI_COMMIT_BRANCH
+  needs:
+    - job: deploy
+      artifacts: false
+  dependencies: []
+  resource_group: deployment-$CI_COMMIT_BRANCH
+  tags:
+    - $SHELL
+  before_script:
+    - |
+      if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+        echo "httpYac post-deployment checks require node and npm on the shell runner"
+        exit 1
+      fi
+
+      node --version
+      npm --version
+      npm ci --ignore-scripts --no-audit --no-fund
+      mkdir -p build
+
+      if [ -z "$HEALTHCHECK_URL" ]; then
+        echo "HEALTHCHECK_URL is required for httpYac post-deployment checks"
+        exit 1
+      fi
+
+      API_BASE_URL="${HEALTHCHECK_URL%/actuator/health}"
+      export API_BASE_URL
+
+check-http-api-staging:
+  extends: .httpyac-post-deploy-template
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+  script:
+    - |
+      set +e
+      TEST_STATUS=0
+
+      if [ -z "${HTTP_EXPECTED_CMF_VERSION:-}" ] \
+        || [ -z "${HTTP_EXPECTED_CMFTOOL_VERSION:-}" ] \
+        || [ -z "${HTTP_EXPECTED_CMF_TO_XSD:-}" ]; then
+        echo "Staging httpYac checks require HTTP_EXPECTED_CMF_VERSION, HTTP_EXPECTED_CMFTOOL_VERSION, and HTTP_EXPECTED_CMF_TO_XSD environment-scoped variables"
+        exit 1
+      fi
+
+      npm run http:test:smoke:junit -- \
+        --env localhost \
+        --var "baseUrl=$API_BASE_URL" \
+        --var "expectedCmfVersion=$HTTP_EXPECTED_CMF_VERSION" \
+        --var "expectedCmftoolVersion=$HTTP_EXPECTED_CMFTOOL_VERSION" \
+        --var "expectedCmfToXsd=$HTTP_EXPECTED_CMF_TO_XSD"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
+      npm run http:test:golden:junit -- --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
+      npm run http:test:negative:junit -- --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
+      npm run http:test:validation-formats:junit -- --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
+      npm run http:test:assertions:junit -- \
+        --env localhost \
+        --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
+      exit "$TEST_STATUS"
+  artifacts:
+    when: always
+    expose_as: "Staging httpYac reports"
+    paths:
+       - build/reports/http/*.xml
+    reports:
+      junit:
+         - build/reports/http/http-smoke-tests.xml
+         - build/reports/http/http-golden-tests.xml
+         - build/reports/http/http-negative-tests.xml
+         - build/reports/http/http-validation-formats.xml
+         - build/reports/http/http-assertion-tests.xml
+
+check-http-api-production:
+  extends: .httpyac-post-deploy-template
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+  script:
+    - |
+      set +e
+      TEST_STATUS=0
+
+       npm run http:test:smoke:junit -- --env prod --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
+       npm run http:test:golden:junit -- --env prod --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
+      exit "$TEST_STATUS"
+  artifacts:
+    when: always
+    expose_as: "Production httpYac reports"
+    paths:
+       - build/reports/http/*.xml
+    reports:
+      junit:
+         - build/reports/http/http-smoke-tests.xml
+         - build/reports/http/http-golden-tests.xml
 
 diagnose-staging-database:
   stage: admin

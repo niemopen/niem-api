@@ -184,7 +184,8 @@ public class Property extends Component<Property>
 
   private String alias;
 
-  @FullTextField
+  @FullTextField(analyzer = "camel")
+  @FullTextField(name = "keywords_substring", analyzer = "nGram")
   private String keywords;
 
   @Column(columnDefinition = "text")

@@ -455,6 +455,12 @@ check-http-api-staging:
       RESULT=$?
       if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
 
+      npm run http:test:search:junit -- \
+        --env localhost \
+        --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
       exit "$TEST_STATUS"
   artifacts:
     when: always
@@ -468,6 +474,7 @@ check-http-api-staging:
          - build/reports/http/http-negative-tests.xml
          - build/reports/http/http-validation-formats.xml
          - build/reports/http/http-assertion-tests.xml
+         - build/reports/http/http-search-tests.xml
 
 check-http-api-production:
   extends: .httpyac-post-deploy-template
@@ -486,6 +493,10 @@ check-http-api-production:
       RESULT=$?
       if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
 
+      npm run http:test:search:junit -- --env prod --var "baseUrl=$API_BASE_URL"
+      RESULT=$?
+      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+
       exit "$TEST_STATUS"
   artifacts:
     when: always
@@ -496,6 +507,7 @@ check-http-api-production:
       junit:
          - build/reports/http/http-smoke-tests.xml
          - build/reports/http/http-golden-tests.xml
+         - build/reports/http/http-search-tests.xml
 
 diagnose-staging-database:
   stage: admin

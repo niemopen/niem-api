@@ -199,6 +199,9 @@ registerHttpNpmTask('httpTestJunit', 'http:test:junit', 'Runs the full httpYac r
 registerHttpNpmTask('httpTestSmokeJunit', 'http:test:smoke:junit', 'Runs the httpYac smoke tests and writes JUnit XML')
 registerHttpNpmTask('httpTestGoldenJunit', 'http:test:golden:junit', 'Runs the httpYac golden tests and writes JUnit XML')
 registerHttpNpmTask('httpTestNegativeJunit', 'http:test:negative:junit', 'Runs the invalid-CMF test and writes JUnit XML')
+registerHttpNpmTask('httpTestSearch', 'http:test:search', 'Runs the assertion-backed search httpYac tests')
+registerHttpNpmTask('httpTestSearchJunit', 'http:test:search:junit', 'Runs search httpYac tests and writes JUnit XML')
+registerHttpNpmTask('httpTestSearchRebuild', 'http:test:search:rebuild', 'Rebuilds the local search index through httpYac')
 registerHttpNpmTask('httpTestAssertionsJunit', 'http:test:assertions:junit', 'Runs assertion-backed tests and writes JUnit XML')
 registerHttpNpmTask('httpTestValidationFormatsJunit', 'http:test:validation-formats:junit', 'Runs validation-format tests and writes JUnit XML')
 

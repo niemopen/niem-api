@@ -1,5 +1,6 @@
 package gov.niem.tools.api.search;
 
+import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.core.exceptions.NoContentException;
 import gov.niem.tools.api.db.ServiceHub;
 import gov.niem.tools.api.db.model.Model;
@@ -8,6 +9,7 @@ import gov.niem.tools.api.db.property.Property;
 import gov.niem.tools.api.db.steward.Steward;
 import gov.niem.tools.api.db.type.Type;
 
+import jakarta.annotation.Nullable;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.transaction.Transactional;
@@ -15,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import lombok.extern.log4j.Log4j2;
@@ -137,24 +140,26 @@ public class SearchService {
    * Search properties in the database.
    */
   public SearchResult<Property> searchProperty(
-      String niemVersionNumber,
-      String[] tokens,
-      String[] substrings,
-      String[] prefixes,
-      String[] types,
-      String[] stewards,
-      String[] models,
-      Boolean isAbstract,
-      Boolean isElement,
-      Namespace.Category[] namespaceCategories,
-      SortOrder sortOrder,
-      Integer page,
-      Integer limit
+      @Nullable String niemVersionNumber,
+      @Nullable String[] tokens,
+      @Nullable String[] substrings,
+      @Nullable String[] prefixes,
+      @Nullable String[] types,
+      @Nullable String[] stewards,
+      @Nullable String[] models,
+      @Nullable Boolean isAbstract,
+      @Nullable Boolean isElement,
+      @Nullable Namespace.Category[] namespaceCategories,
+      @Nullable SortOrder sortOrder,
+      @Nullable Integer page,
+      @Nullable Integer limit
   ) {
 
     String baseNiem = niemVersionNumber == null
         ? hub.models.currentNiemVersion().getVersionNumber()
         : niemVersionNumber;
+
+    page = adjustPage(page);
 
     // Make sure limit is within valid range
     limit = adjustLimit(limit);
@@ -178,13 +183,17 @@ public class SearchService {
       Collections.addAll(prefixList, prefixes);
     }
 
+    String[] searchTokens = copyTerms(tokens);
+    String[] searchSubstrings = copyTerms(substrings);
+    String[] searchTypes = copyTerms(types);
+
     // Process namespace prefixes in term arrays
-    processQnames(tokens, prefixList);
-    processQnames(substrings, prefixList);
+    processQnames(searchTokens, prefixList);
+    processQnames(searchSubstrings, prefixList);
 
     // Process namespace prefixes in type term array
     List<String> typePrefixList = new ArrayList<>();
-    processQnames(types, typePrefixList);
+    processQnames(searchTypes, typePrefixList);
 
     SearchSession searchSession = Search.session(em);
 
@@ -197,44 +206,47 @@ public class SearchService {
           and.add(f.match().fields("namespace.version.niemVersion.versionNumber")
               .matching(baseNiem));
 
-          if (tokens != null) {
-            // Search tokens across name, definition, and keywords fields
-            List<String> criteria = processTokens(tokens);
-            and.add(f.terms().fields("name_tokens", "keywords")
-                .boost(3f).fields("definition").matchingAll(criteria));
+          if (searchTokens != null && searchTokens.length > 0) {
+            // Require every token while allowing each token in any text field.
+            List<String> criteria = processTokens(searchTokens);
+            for (String criterion : criteria) {
+              and.add(f.match().fields("name_tokens", "keywords", "definition")
+                  .boost(3f).matching(criterion));
+            }
           }
 
-          if (substrings != null) {
-            // Search terms across name, definition, and keywords fields
-            String criteria = String.join("+", substrings).toLowerCase();
-            and.add(f.simpleQueryString().fields("name_substring", "keywords")
-                .boost(3f).fields("definition").matching(criteria));
+          if (searchSubstrings != null && searchSubstrings.length > 0) {
+            // Require every substring across fields using the same n-gram analyzer.
+            for (String substring : searchSubstrings) {
+              and.add(f.match().fields("name_substring", "keywords_substring",
+                  "definition_substring").boost(3f).matching(substring));
+            }
           }
 
           if (!prefixList.isEmpty()) {
             // Search prefixes
-            String criteria = String.join("|", prefixList).toLowerCase();
-            and.add(f.simpleQueryString().field("namespace.prefix").matching(criteria));
+            and.add(f.terms().field("namespace.prefix")
+                .matchingAny(prefixList));
           }
 
-          if (types != null && types.length > 0) {
+          if (searchTypes != null && searchTypes.length > 0) {
             // Search property type names
-            List<String> criteria = processTokens(types);
-            and.add(f.terms().field("type.name_substring").matchingAll(criteria));
-            // String criteria = String.join("+", types).toLowerCase();
-            // and.add(f.simpleQueryString().field("type.name_substring").matching(criteria));
+            List<String> criteria = processTokens(searchTypes);
+            for (String criterion : criteria) {
+              and.add(f.match().field("type.name_substring").matching(criterion));
+            }
           }
 
-          // if (!typePrefixList.isEmpty()) {
-          //   // Search property type prefixes
-          //   String criteria = String.join("|", typePrefixList);
-          //   and.add(f.simpleQueryString().field("type.prefix").matching(criteria));
-          // }
+          if (!typePrefixList.isEmpty()) {
+            // Search property type prefixes
+            and.add(f.terms().field("type.prefix")
+                .matchingAny(typePrefixList));
+          }
 
           if (namespaceCategories != null && namespaceCategories.length > 0) {
             // Search property namespace categories
-            String criteria = enumsAsStrings(namespaceCategories, "|");
-            and.add(f.simpleQueryString().field("namespace.category").matching(criteria));
+            and.add(f.terms().field("namespace.category").matchingAny(
+                Arrays.stream(namespaceCategories).map(Enum::name).collect(Collectors.toList())));
           }
 
           // TODO: models
@@ -250,25 +262,28 @@ public class SearchService {
           if (isAbstract == null && isElement == null) {
             // Do nothing
           }
-          else if (isAbstract != null && isAbstract == true
-              && isElement != null && isElement == false) {
+          else if (isAbstract != null && isAbstract
+              && isElement != null && !isElement) {
             // Invalid combination: a property cannot be an abstract attribute
-            throw new NoContentException();
+            throw new BadRequestException(
+                "isAbstract=true and isElement=false is not a valid property filter");
           }
-          else if (isAbstract != null && isAbstract == true) {
+          else if (isAbstract != null && isAbstract) {
             // Abstract element
             and.add(f.match().field("category").matching(Property.Category.abstract_element));
           }
-          else if (isAbstract != null && isAbstract == false && isElement == null) {
+          else if (isAbstract != null && !isAbstract && isElement == null) {
             // Concrete element or attribute
-            and.add(f.simpleQueryString().field("category")
-                .matching(Property.Category.attribute + "|" + Property.Category.element));
+            and.add(f.terms().field("category").matchingAny(
+                List.of(Property.Category.attribute, Property.Category.element)));
           }
-          else if (isElement != null && isElement == true) {
-            // Element
-            and.add(f.match().field("category").matching(Property.Category.element));
+          else if (isElement != null && isElement) {
+            // Element, optionally excluding abstract elements
+            and.add(f.match().field("category").matching(
+                isAbstract != null && isAbstract
+                    ? Property.Category.abstract_element : Property.Category.element));
           }
-          else if (isElement != null && isElement == false) {
+          else if (isElement != null && !isElement) {
             // Attribute
             and.add(f.match().field("category").matching(Property.Category.attribute));
           }
@@ -286,19 +301,21 @@ public class SearchService {
    * Search types in the database.
    */
   public SearchResult<Type> searchType(
-      String niemVersionNumber,
-      String[] tokens,
-      String[] substrings,
-      String[] prefixes,
-      Type.Category category,
-      Namespace.Category[] namespaceCategories,
-      SortOrder sortOrder,
-      Integer page,
-      Integer limit) {
+      @Nullable String niemVersionNumber,
+      @Nullable String[] tokens,
+      @Nullable String[] substrings,
+      @Nullable String[] prefixes,
+      @Nullable Type.Category category,
+      @Nullable Namespace.Category[] namespaceCategories,
+      @Nullable SortOrder sortOrder,
+      @Nullable Integer page,
+      @Nullable Integer limit) {
 
     String baseNiem = niemVersionNumber == null
         ? hub.models.currentNiemVersion().getVersionNumber()
         : niemVersionNumber;
+
+    page = adjustPage(page);
 
     // Make sure limit is within valid range
     limit = adjustLimit(limit);
@@ -321,9 +338,12 @@ public class SearchService {
       Collections.addAll(prefixList, prefixes);
     }
 
+    String[] searchTokens = copyTerms(tokens);
+    String[] searchSubstrings = copyTerms(substrings);
+
     // Process namespace prefixes in term arrays
-    processQnames(tokens, prefixList);
-    processQnames(substrings, prefixList);
+    processQnames(searchTokens, prefixList);
+    processQnames(searchSubstrings, prefixList);
 
     SearchSession searchSession = Search.session(em);
 
@@ -335,34 +355,38 @@ public class SearchService {
           and.add(f.match().fields("namespace.version.niemVersion.versionNumber")
               .matching(baseNiem));
 
-          if (tokens != null) {
-            // Search tokens across name, definition, and keywords fields
-            List<String> criteria = processTokens(tokens);
-            and.add(f.terms().fields("name_tokens")
-                .boost(3f).fields("definition").matchingAll(criteria));
+          if (searchTokens != null && searchTokens.length > 0) {
+            // Require every token while allowing each token in either text field.
+            List<String> criteria = processTokens(searchTokens);
+            for (String criterion : criteria) {
+              and.add(f.match().fields("name_tokens", "definition")
+                  .boost(3f).matching(criterion));
+            }
           }
 
-          if (substrings != null) {
-            // Search terms across name, definition, and keywords fields
-            String criteria = String.join("+", substrings).toLowerCase();
-            and.add(f.simpleQueryString().field("name_substring").boost(3f).fields("definition")
-                .matching(criteria));
+          if (searchSubstrings != null && searchSubstrings.length > 0) {
+            // Require every substring across fields using the same n-gram analyzer.
+            for (String substring : searchSubstrings) {
+              and.add(f.match().fields("name_substring", "definition_substring")
+                  .boost(3f).matching(substring));
+            }
           }
 
           if (!prefixList.isEmpty()) {
             // Search prefixes
-            and.add(f.simpleQueryString().field("namespace.prefix")
-                .matching(String.join("|", prefixList)));
+            and.add(f.terms().field("namespace.prefix")
+                .matchingAny(prefixList));
           }
 
           if (category != null) {
-            and.add(f.simpleQueryString().field("category").matching(category.name()));
+            and.add(f.match().field("category").matching(category));
           }
 
           if (namespaceCategories != null && namespaceCategories.length > 0) {
             // Search property namespace categories
-            String criteria = enumsAsStrings(namespaceCategories, "|");
-            and.add(f.simpleQueryString().field("namespace.category").matching(criteria));
+            and.add(f.terms().field("namespace.category").matchingAny(
+                Arrays.stream(namespaceCategories).map(Enum::name)
+                    .collect(Collectors.toList())));
           }
 
         }))
@@ -483,8 +507,8 @@ public class SearchService {
       SearchResult<? extends Object> searchResult, Integer page, Integer limit,
       String requestUrl) {
 
-    Integer total = (int) searchResult.total().hitCount();
-    response.setHeader("X-Total-Count", total.toString());
+    long total = searchResult.total().hitCount();
+    response.setHeader("X-Total-Count", Long.toString(total));
 
     if (total == 0) {
       throw new NoContentException();
@@ -493,8 +517,7 @@ public class SearchService {
     // Ensure limit is within valid range
     limit = adjustLimit(limit);
 
-    // Remove offset query parameter from request URL
-    String url = page == null ? requestUrl : requestUrl.replaceAll("&page=\\d+", "");
+    String url = removePageParameter(requestUrl);
 
     if (page == null) {
       page = 0;
@@ -502,16 +525,26 @@ public class SearchService {
 
     if (page > 0) {
       // Return link to previous page and first page of search results
-      response.setHeader("X-Page-Prev", url + "&page=" + (page - 1));
+      response.setHeader("X-Page-Prev", addPageParameter(url, page - 1));
       response.setHeader("X-Page-First", url);
     }
 
-    Integer lastPage = (int) Math.ceil(total / limit) + 1;
+    long lastPage = (total - 1) / limit;
     if (page < lastPage) {
-      response.setHeader("X-Page-Next", url + "&page=" + (page + 1));
-      response.setHeader("X-Page-Last", url + "&page=" + lastPage);
+      response.setHeader("X-Page-Next", addPageParameter(url, page + 1));
+      response.setHeader("X-Page-Last", addPageParameter(url, lastPage));
     }
 
+  }
+
+  private Integer adjustPage(Integer page) {
+    if (page == null) {
+      return 0;
+    }
+    if (page < 0) {
+      throw new BadRequestException("page must be zero or greater");
+    }
+    return page;
   }
 
   private Integer adjustLimit(Integer limit) {
@@ -519,6 +552,33 @@ public class SearchService {
       return LIMIT_DEFAULT;
     }
     return limit;
+  }
+
+  private String[] copyTerms(String[] terms) {
+    return terms == null ? null : terms.clone();
+  }
+
+  private String removePageParameter(String requestUrl) {
+    if (requestUrl == null || requestUrl.isBlank()) {
+      return requestUrl;
+    }
+
+    int queryStart = requestUrl.indexOf('?');
+    if (queryStart < 0) {
+      return requestUrl;
+    }
+
+    String baseUrl = requestUrl.substring(0, queryStart);
+    String query = requestUrl.substring(queryStart + 1);
+    String remaining = Arrays.stream(query.split("&"))
+        .filter(parameter -> !parameter.matches("page=-?\\d+"))
+        .collect(Collectors.joining("&"));
+    return remaining.isEmpty() ? baseUrl : baseUrl + "?" + remaining;
+  }
+
+  private String addPageParameter(String requestUrl, long page) {
+    String separator = requestUrl.contains("?") ? "&" : "?";
+    return requestUrl + separator + "page=" + page;
   }
 
   private void printParameter(String name, String value) {
@@ -553,7 +613,7 @@ public class SearchService {
   }
 
   /**
-   * Updates the given arrays.  For each term in the terms array, checks to see
+   * Updates the given arrays. For each term in the terms array, checks to see
    * if it is a qualified name.  If so, removes the prefix and adds it to the
    * prefixes array if not already present.
    */
@@ -566,13 +626,14 @@ public class SearchService {
       String term = terms[i];
       if (term.contains(":")) {
         // Add prefix if unique
-        String prefix = term.split(":")[0];
+        int separator = term.indexOf(':');
+        String prefix = term.substring(0, separator);
         if (!prefixes.contains(prefix)) {
           prefixes.add(prefix);
         }
 
         // Remove the prefix from the term entry
-        terms[i] = term.split(":")[1];
+        terms[i] = term.substring(separator + 1);
       }
     }
   }
@@ -583,8 +644,9 @@ public class SearchService {
   private List<String> processTokens(String[] tokens) {
     String text = String.join(" ", tokens);
     text = text.replaceAll("(?<=[a-z])(?=[A-Z])", " ");
-    System.out.println("SPLIT TOKENS " + text);
-    return Arrays.asList(text.toLowerCase().split(" "));
+    return Arrays.stream(text.toLowerCase(Locale.ROOT).split("\\s+"))
+        .filter(term -> !term.isBlank())
+        .collect(Collectors.toList());
   }
 
 }

@@ -46,6 +46,11 @@ public class SearchController {
 
   private static final int LIMIT = 100;
 
+  private String requestUrl(HttpServletRequest request) {
+    String query = request.getQueryString();
+    return request.getRequestURL().toString() + (query == null ? "" : "?" + query);
+  }
+
   /**
    * Search properties based on the given criteria.
    *
@@ -119,8 +124,7 @@ public class SearchController {
       throw new NoContentException();
     }
 
-    searchService.setResponseHeaders(response, result, page, LIMIT,
-        request.getRequestURL() + "?" + request.getQueryString());
+    searchService.setResponseHeaders(response, result, page, LIMIT, requestUrl(request));
 
     Pageable pageable = PageRequest.of(page, LIMIT);
     long total = result.total().hitCount();
@@ -203,8 +207,7 @@ public class SearchController {
       throw new NoContentException();
     }
 
-    searchService.setResponseHeaders(response, result, page, LIMIT,
-        request.getRequestURL() + "?" + request.getQueryString());
+    searchService.setResponseHeaders(response, result, page, LIMIT, requestUrl(request));
 
     org.mitre.niem.cmf.Model cmfModel = new org.mitre.niem.cmf.Model();
     for (Property property : result.hits()) {
@@ -266,8 +269,7 @@ public class SearchController {
       throw new NoContentException();
     }
 
-    searchService.setResponseHeaders(response, result, page, LIMIT,
-        request.getRequestURL() + "?" + request.getQueryString());
+    searchService.setResponseHeaders(response, result, page, LIMIT, requestUrl(request));
 
 
     Pageable pageable = PageRequest.of(page, LIMIT);
@@ -328,8 +330,7 @@ public class SearchController {
       throw new NoContentException();
     }
 
-    searchService.setResponseHeaders(response, result, page, LIMIT,
-        request.getRequestURL() + "?" + request.getQueryString());
+    searchService.setResponseHeaders(response, result, page, LIMIT, requestUrl(request));
 
     org.mitre.niem.cmf.Model cmfModel = new org.mitre.niem.cmf.Model();
     for (Type type : result.hits()) {

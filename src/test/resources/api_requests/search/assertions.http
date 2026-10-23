@@ -1,0 +1,103 @@
+
+# Search API assertion requests
+
+@version = 5.2
+
+### Property token search
+GET {{baseUrl}}/search/properties?niemVersionNumber={{version}}&token=person&prefix=nc&isAbstract=false&isElement=true&sortOrder=qname
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const assert = require("assert");
+
+  test("returns concrete NIEM Core property results", () => {
+    assert.ok(Array.isArray(response.parsedBody.content));
+    assert.ok(response.parsedBody.content.length > 0);
+    assert.ok(String(response.body).includes("Person"));
+  });
+}}
+
+### Property substring search
+GET {{baseUrl}}/search/properties?niemVersionNumber={{version}}&substring=person&prefix=nc&isElement=true&sortOrder=name
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const assert = require("assert");
+
+  test("returns substring property results", () => {
+    assert.ok(Array.isArray(response.parsedBody.content));
+    assert.ok(response.parsedBody.content.length > 0);
+  });
+}}
+
+### Type search with qualified type prefix
+GET {{baseUrl}}/search/types?niemVersionNumber={{version}}&token=nc:PersonType&category=complex_object&sortOrder=qname
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const assert = require("assert");
+
+  test("applies the qualified type prefix filter", () => {
+    assert.ok(Array.isArray(response.parsedBody.content));
+    assert.ok(response.parsedBody.content.length > 0);
+    assert.ok(String(response.body).includes("PersonType"));
+  });
+}}
+
+### Search pagination
+GET {{baseUrl}}/search/properties?niemVersionNumber={{version}}&prefix=nc&page=0&sortOrder=qname
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const assert = require("assert");
+
+  test("returns valid pagination headers for a multi-page result", () => {
+    const total = Number(response.headers["x-total-count"]);
+    assert.ok(total > 100);
+    assert.match(response.headers["x-page-next"], /page=1/);
+    assert.match(response.headers["x-page-last"], /page=\d+/);
+  });
+}}
+
+### CMF JSON search output
+GET {{baseUrl}}/search/properties/formats/cmf?niemVersionNumber={{version}}&token=nc:Person&mediaType=json
+
+?? status == 200
+?? header content-type includes application/json
+
+{{
+  const assert = require("assert");
+
+  test("returns the selected property in CMF JSON", () => {
+    assert.ok(String(response.body).includes("Person"));
+    assert.ok(String(response.body).includes("@context"));
+  });
+}}
+
+### Invalid abstract attribute combination
+GET {{baseUrl}}/search/properties?niemVersionNumber={{version}}&isAbstract=true&isElement=false
+
+?? status == 400
+?? header content-type includes application/problem+json
+
+{{
+  const assert = require("assert");
+
+  test("rejects an abstract attribute search", () => {
+    assert.equal(response.parsedBody.status, 400);
+    assert.match(response.parsedBody.detail, /isAbstract=true/);
+  });
+}}
+
+### Search with no results
+GET {{baseUrl}}/search/properties?niemVersionNumber={{version}}&token=searchTermThatCannotMatchAnyComponent
+
+?? status == 204

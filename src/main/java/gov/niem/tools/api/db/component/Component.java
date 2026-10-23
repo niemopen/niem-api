@@ -60,6 +60,7 @@ public abstract class Component<T extends BaseNamespaceEntity<T>>
   @JacksonXmlProperty(localName = "ComponentNamespacePrefixID")
   @Schema(example = "nc")
   @Formula("(SELECT namespace.prefix FROM namespace WHERE namespace.id = namespace_id)")
+  @KeywordField
   protected String prefix;
 
   @NotAudited
@@ -104,7 +105,8 @@ public abstract class Component<T extends BaseNamespaceEntity<T>>
   @JacksonXmlProperty(localName = "ComponentDefinitionText")
   @Schema(example = "A first name of a person.")
   @Column(columnDefinition = "text")
-  @FullTextField
+  @FullTextField(analyzer = "camel")
+  @FullTextField(name = "definition_substring", analyzer = "nGram")
   protected String definition;
 
   /**

@@ -1,0 +1,7 @@
+
+# Local or controlled-environment search index setup
+
+### Rebuild the search index
+GET {{baseUrl}}/search/index
+
+?? status == 200

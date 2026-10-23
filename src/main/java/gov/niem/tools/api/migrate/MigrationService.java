@@ -10,7 +10,6 @@ import gov.niem.tools.api.db.ServiceHub;
 import gov.niem.tools.api.db.base.AddModelReason;
 import gov.niem.tools.api.db.component.Component;
 import gov.niem.tools.api.db.exceptions.EntityNotFoundException;
-import gov.niem.tools.api.db.facet.Facet;
 import gov.niem.tools.api.db.namespace.Namespace;
 import gov.niem.tools.api.db.property.Property;
 import gov.niem.tools.api.db.subproperty.Subproperty;
@@ -27,7 +26,6 @@ import org.mitre.niem.cmf.ClassType;
 import org.mitre.niem.cmf.DataProperty;
 import org.mitre.niem.cmf.Datatype;
 import org.mitre.niem.cmf.PropertyAssociation;
-import org.mitre.niem.cmf.Restriction;
 
 import jakarta.persistence.EntityManager;
 import java.io.File;
@@ -280,21 +278,14 @@ public class MigrationService {
 
     this.addComponentToCmf(newType, newCmf, test, oldType, true);
 
-    // Add any facets that exist on the type
-    if (newType.isSimple()) {
-      Datatype cmfDatatype = newCmf.qnToDatatype(newType.getQname());
-      Restriction restriction = cmfDatatype.asRestriction();
-
-      for (Facet facet : newType.getFacets()) {
-        org.mitre.niem.cmf.Facet cmfFacet = facet.toCmf();
-        restriction.addFacet(cmfFacet);
-      }
-    }
-
     // Migrate subproperties
     if (oldCmfClassType != null) {
       ClassType newCmfClassType = newCmf.qnToClassType(newType.getQname());
+      DataProperty oldLiteralProperty = oldCmfClassType.literalDataProperty();
       for (PropertyAssociation oldPropertyAssociation : oldCmfClassType.propAssocL()) {
+        if (oldPropertyAssociation.property() == oldLiteralProperty) {
+          continue;
+        }
         this.migrateSubproperty(oldVersion, oldType, oldPropertyAssociation, newCmfClassType, test);
       }
     }
@@ -386,6 +377,7 @@ public class MigrationService {
     Set<ClassType> oldAugmentedClasses = oldAugmentRecordList
         .stream()
         .map(AugmentRecord::classType)
+        .filter(oldAugmentedClass -> oldAugmentedClass != null)
         .collect(Collectors.toSet());
 
     // Migrate the augmentation records by class
@@ -571,6 +563,11 @@ public class MigrationService {
       // TODO: Test cmfComponent.addToModel
       cmfComponent.addToModel("element name", "location", cmf);
 
+      if (cmfComponent instanceof ClassType cmfClassType
+          && cmfClassType.literalDataProperty() != null) {
+        cmf.addProperty(cmfClassType.literalDataProperty());
+      }
+
       // Add entry to the migration report
       if (originalComponent != null) {
         if (isMigration) {
@@ -586,6 +583,7 @@ public class MigrationService {
       }
       else if (newComponent.getClassName().equals("Type")) {
         this.addTypeDependencies((Type) newComponent, cmf, test);
+        this.bindLiteralDatatype(cmfComponent, cmf);
       }
 
     }
@@ -594,6 +592,30 @@ public class MigrationService {
       log.debug(String.format("--Skipping duplicate component %s", newComponent.getQname()));
     }
 
+  }
+
+  /**
+   * Rebind a generated literal property to the datatype instance held by the output model.
+   */
+  private void bindLiteralDatatype(org.mitre.niem.cmf.Component cmfComponent,
+      org.mitre.niem.cmf.Model cmf) {
+    if (!(cmfComponent instanceof ClassType cmfClassType)
+        || cmfClassType.literalDataProperty() == null
+        || cmfClassType.literalDatatype() == null) {
+      return;
+    }
+
+    org.mitre.niem.cmf.Namespace literalNamespace = cmfClassType.literalDatatype().namespace();
+    if (literalNamespace != null
+        && "http://www.w3.org/2001/XMLSchema".equals(literalNamespace.uri())) {
+      cmf.addDatatype(cmfClassType.literalDatatype());
+      return;
+    }
+
+    Datatype modelDatatype = cmf.qnToDatatype(cmfClassType.literalDatatype().qname());
+    if (modelDatatype != null) {
+      cmfClassType.literalDataProperty().setDatatype(modelDatatype);
+    }
   }
 
   /**

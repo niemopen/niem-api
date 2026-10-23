@@ -3,8 +3,13 @@ package gov.niem.tools.api.transform;
 import gov.niem.tools.api.TestUtils;
 import gov.niem.tools.api.core.config.Config;
 import gov.niem.tools.api.core.exceptions.BadRequestException;
+import gov.niem.tools.api.core.utils.CmfUtils;
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.core.utils.ZipUtils;
+
+import org.mitre.niem.cmf.ClassType;
+import org.mitre.niem.cmf.Model;
+import org.mitre.niem.cmf.PropertyAssociation;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,8 +25,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -30,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -57,6 +65,9 @@ public class TransformTest {
   private static final String PATH_CORE_CMF = "transform/niem-core-5.0.cmf.xml";
   private static final String PATH_CORE_XSD = "transform/niem-core-5.0.xsd";
   private static final String PATH_CORE_XSD_OUTPUT = "transform/niem-core-5.0.output.xsd";
+
+  private static final String PATH_SUBSET_REGRESSION_XSD_ZIP =
+      "transform/Subset-4.2-transform-migration-regression.zip";
 
   // Invalid CMF file
   private static final String PATH_CRASH_DRIVER_CMF_INVALID =
@@ -102,6 +113,32 @@ public class TransformTest {
     String expected = TestUtils.getResourcesFileText(PATH_CRASH_DRIVER_CMF);
     String actual = getTransformAsString(TransformFrom.xsd, TransformTo.cmf, PATH_CRASH_DRIVER_XSD_ZIP);
     assertEquals(expected, actual);
+  }
+
+  /**
+   * Check the reduced subset fixture for duplicate CMF property associations.
+   */
+  @Test
+  public void checkSubsetRegressionXsdZipToCmf() throws Exception {
+    byte[] bytes = getTransformAsBytes(TransformFrom.xsd, TransformTo.cmf,
+        PATH_SUBSET_REGRESSION_XSD_ZIP);
+    MultipartFile cmfFile = new MockMultipartFile(
+        "file", "Subset-4.2-transform-migration-regression.cmf.xml",
+        "application/xml", bytes);
+    Model model = CmfUtils.loadCmf(cmfFile);
+    ClassType codeType = model.qnToClassType("nc:CodeType");
+
+    assertNotNull(codeType);
+    assertEquals(3, codeType.propAssocL().size());
+
+    Set<String> associationKeys = new HashSet<>();
+    for (ClassType classType : model.classTypeL()) {
+      for (PropertyAssociation association : classType.propAssocL()) {
+        String key = String.join("|", classType.qname(), association.property().uri(),
+            association.minOccurs(), association.maxOccurs());
+        assertTrue(associationKeys.add(key), "Duplicate association: " + key);
+      }
+    }
   }
 
   /**

@@ -251,7 +251,7 @@ public class Facet extends BaseNamespaceEntity<Facet>
       case maxExclusive:
         return "MaxExclusive";
       case maxInclusive:
-        return "MinInclusive";
+        return "MaxInclusive";
       case maxLength:
         return "MaxLength";
       case minExclusive:

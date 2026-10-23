@@ -11,8 +11,10 @@ import gov.niem.tools.api.validation.Test;
 
 import org.mitre.niem.cmf.CMFException;
 import org.mitre.niem.cmf.ClassType;
+import org.mitre.niem.cmf.DataProperty;
 import org.mitre.niem.cmf.Datatype;
 import org.mitre.niem.cmf.ListType;
+import org.mitre.niem.cmf.PropertyAssociation;
 import org.mitre.niem.cmf.Restriction;
 import org.mitre.niem.cmf.Union;
 
@@ -274,7 +276,11 @@ public class Type extends Component<Type> implements BaseCmfEntity<org.mitre.nie
         cmfModel.addDatatype(this.toCmfDatatype());
       }
       else {
-        cmfModel.addClassType(this.toCmfClassType());
+        ClassType classType = this.toCmfClassType();
+        cmfModel.addClassType(classType);
+        if (classType.literalDataProperty() != null) {
+          cmfModel.addProperty(classType.literalDataProperty());
+        }
       }
     }
 
@@ -309,6 +315,23 @@ public class Type extends Component<Type> implements BaseCmfEntity<org.mitre.nie
       classType.setSubclass(this.base.toCmfClassType());
     }
 
+    if (this.getCategory().equals(Category.complex_value)
+        && !"niem-xs".equals(this.getPrefix())) {
+      Datatype literalDatatype = this.getSimpleContentDatatype();
+      if (literalDatatype != null) {
+        DataProperty literalProperty = new DataProperty(this.getNamespace().toCmf(),
+            this.getLiteralPropertyName());
+        literalProperty.addDocumentation(this.definition, "en-US");
+        literalProperty.setDatatype(literalDatatype);
+
+        PropertyAssociation literalAssociation = new PropertyAssociation();
+        literalAssociation.setProperty(literalProperty);
+        literalAssociation.setMinOccurs("1");
+        literalAssociation.setMaxOccurs("1");
+        classType.addPropertyAssociation(literalAssociation);
+      }
+    }
+
     // TODO: Set CMF class type is external
     // classType.setIsExternal();
 
@@ -316,6 +339,38 @@ public class Type extends Component<Type> implements BaseCmfEntity<org.mitre.nie
     // classType.addHasProperty(null);
 
     return classType;
+  }
+
+  /**
+   * Finds the simple datatype represented by a complex simple-content type.
+   */
+  private Datatype getSimpleContentDatatype() throws CMFException {
+    Type current = this.getBase();
+    while (current != null) {
+      if (current.isSimple()) {
+        Type base = current.getBase();
+        if ("niem-xs".equals(current.getPrefix()) && base != null
+            && "xs".equals(base.getPrefix())) {
+          current = base;
+        }
+        if ("xs".equals(current.getPrefix())) {
+          return new Datatype(current.getNamespace().toCmf(), current.getName());
+        }
+        return current.toCmfDatatype();
+      }
+      current = current.getBase();
+    }
+    return null;
+  }
+
+  /**
+   * Returns the CMF literal property name for this type.
+   */
+  private String getLiteralPropertyName() {
+    if (this.name.endsWith("Type")) {
+      return this.name.substring(0, this.name.length() - 4) + "Literal";
+    }
+    return this.name + "Literal";
   }
 
   /**

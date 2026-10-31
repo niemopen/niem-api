@@ -156,6 +156,17 @@ Migration issues will need to be resolved manually.
 
 ## Notes
 
+### Model QA
+
+The API exposes read-only QA checks for model content. The initial implementation evaluates persisted database content, while the same rule and report contracts are intended for staged models, draft versions, CMF, and XSD inputs. The rule catalog identifies stable rule IDs, applicable scopes, and fields. A QA run accepts a database, model, version, namespace, entity, or entity-field scope.
+
+- `GET /v2/qa/rules` lists available QA rules.
+- `POST /v2/qa/runs` runs selected rules and returns a JSON or CSV report.
+- Omit `ruleIds` to run all rules applicable to the requested scope.
+- The initial rule is `TYPE.BASE.COMPLEX_OBJECT`, which finds complex object types with complex value type bases.
+
+QA execution is read-only. Model mutation, repair, authentication, authorization, and production resource controls remain separate work.
+
 ### Terminology
 
 **Type**

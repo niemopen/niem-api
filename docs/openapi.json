@@ -53,6 +53,10 @@
       "name": "App"
     },
     {
+      "description": "Run read-only quality checks against model content.",
+      "name": "QA"
+    },
+    {
       "description": "Validate models and artifacts.",
       "name": "Validation"
     },
@@ -160,6 +164,83 @@
         "summary": "Migrate a version of a supported model in a CMF file to a newer version",
         "tags": [
           "Migrations"
+        ]
+      }
+    },
+    "/qa/rules": {
+      "get": {
+        "description": "Return the catalog of available QA rules.",
+        "operationId": "getRules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/gov.niem.tools.api.qa.QaRuleMetadata"
+                  }
+                }
+              }
+            },
+            "description": "QA rule catalog"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        },
+        "summary": "List available model QA rules",
+        "tags": [
+          "QA"
+        ]
+      }
+    },
+    "/qa/runs": {
+      "post": {
+        "description": "Run model QA rules over a user-facing scope.",
+        "operationId": "run",
+        "parameters": [
+          {
+            "description": "Report format",
+            "in": "query",
+            "name": "mediaType",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "json",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/gov.niem.tools.api.qa.QaRequest"
+              }
+            }
+          },
+          "description": "QA scope and optional rule IDs",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+              "text/csv": {}
+            },
+            "description": "QA report"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        },
+        "summary": "Run model QA rules over a user-facing scope.",
+        "tags": [
+          "QA"
         ]
       }
     },
@@ -7750,6 +7831,99 @@
             "type": "string",
             "description": "A number which identifies a version of a model, such as \"5.2\" or \"1.0.1\".",
             "example": "1.1"
+          }
+        }
+      },
+      "gov.niem.tools.api.qa.QaRequest": {
+        "type": "object",
+        "description": "Request to run model QA rules.",
+        "properties": {
+          "ruleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "$ref": "#/components/schemas/gov.niem.tools.api.qa.QaScope"
+          }
+        }
+      },
+      "gov.niem.tools.api.qa.QaRuleMetadata": {
+        "type": "object",
+        "description": "Describes a QA rule exposed through the rule catalog.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "database",
+                "model",
+                "version",
+                "namespace",
+                "entity",
+                "field"
+              ]
+            }
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ]
+          }
+        }
+      },
+      "gov.niem.tools.api.qa.QaScope": {
+        "type": "object",
+        "description": "User-facing scope for a model QA run.",
+        "properties": {
+          "entity": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "database",
+              "model",
+              "version",
+              "namespace",
+              "entity",
+              "field"
+            ]
+          },
+          "modelKey": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "stewardKey": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
           }
         }
       },

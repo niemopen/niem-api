@@ -1,0 +1,42 @@
+
+### Run model QA for NIEM 5.0
+
+# This request is formatted for the VSCode REST Client. Do not add httpYac ?? assertions
+# after the JSON body because REST Client sends them as part of the request body.
+
+@url = {{baseUrl}}/qa/runs
+
+@mediaType = json
+# @mediaType = csv
+
+@version = 5.0
+
+### Get QA rules catalog
+GET {{baseUrl}}/qa/rules
+
+### Check NIEM version
+POST {{url}}?mediaType={{mediaType}}
+Content-Type: application/json
+
+{
+  "scope": {
+    "kind": "version",
+    "stewardKey": "niem",
+    "modelKey": "model",
+    "version": "{{version}}"
+  },
+  "ruleIds": ["TYPE.BASE.COMPLEX_OBJECT"]
+}
+
+### Check all versions in NIEM
+POST {{url}}?mediaType={{mediaType}}
+Content-Type: application/json
+
+{
+  "scope": {
+    "kind": "model",
+    "stewardKey": "niem",
+    "modelKey": "model"
+  },
+  "ruleIds": ["TYPE.BASE.COMPLEX_OBJECT"]
+}

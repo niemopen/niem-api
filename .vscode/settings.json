@@ -1,5 +1,5 @@
 {
-  "java.compile.nullAnalysis.mode": "automatic",
+  "java.compile.nullAnalysis.mode": "disabled",
   "java.completion.importOrder": [
     // "java",
     // "javax",
@@ -15,6 +15,9 @@
   },
   "java.checkstyle.version": "9.3",
   "java.debug.settings.onBuildFailureProceed": true,
+  "java.diagnostic.filter": [
+    "**/libs/cmftool/**"
+  ],
   "rest-client.environmentVariables": {
     "localhost": {
       "baseUrl": "http://localhost:8080/v2"
@@ -33,6 +36,7 @@
       "format_json": "json_schema"
     }
   },
+  "spring-boot.ls.problem.boot2.JAVA_CONSTRUCTOR_PARAMETER_INJECTION": "IGNORE",
   "todo-tree.filtering.passGlobsToRipgrep": true,
   "todo-tree.regex.regex": "(//|#|<!--|;|/\\*|^|^[ \\t]*(-|\\d+.))\\s*($TAGS)",
   "todo-tree.filtering.excludeGlobs": [

@@ -15,4 +15,8 @@ public interface TypeRepository extends ComponentRepository<Type> {
 
   List<Type> findAllByBase_Id(long baseId);
 
+  List<Type> findAllByNamespace_Version_Id(long versionId);
+
+  List<Type> findAllByNamespace_Id(long namespaceId);
+
 }

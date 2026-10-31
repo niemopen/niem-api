@@ -61,6 +61,15 @@ The API currently only supports read access to NIEM data models.  The ability to
 - [ ] Update existing model content
 - [ ] Delete model content
 
+Read-only `GET` responses may include cache metadata headers without changing their response bodies:
+
+- `X-NIEM-Cache-Context` identifies the content lifecycle as `published`, `draft`, `mixed`, or `unknown`. Until a separate staged lifecycle is modeled, staged content is treated as `draft` for caching purposes.
+- `Cache-Control: no-cache` is returned when the response contains model content with a known lifecycle context, allowing storage with revalidation while lifecycle-specific freshness policies are still being defined.
+- `ETag` is returned when a response body can be conditionally revalidated. Matching `If-None-Match` requests receive `304 Not Modified`.
+- `Last-Modified` is returned when audited modification dates are available for the response content.
+
+Clients must continue to support responses that omit any of these optional headers.
+
 ### Search
 
 Search models stored in the application's database, which includes the NIEM reference model and may include published and contributed IEPDs.

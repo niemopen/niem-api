@@ -210,6 +210,11 @@ dast:
       PREVIOUS_CONTAINER="${CONTAINER}-previous-${CI_PIPELINE_ID}"
       OLD_CONTAINER_EXISTS=false
 
+      if [ -z "${APP_BASE_URL:-}" ] || [ -z "${APP_CORS_ALLOWED_ORIGINS:-}" ]; then
+        echo "Deployment requires APP_BASE_URL and APP_CORS_ALLOWED_ORIGINS"
+        exit 1
+      fi
+
       # Stop the current container but retain it for rollback
       if podman --remote -c "$SERVER" container inspect "$CONTAINER" >/dev/null 2>&1; then
         OLD_CONTAINER_EXISTS=true
@@ -225,6 +230,8 @@ dast:
         --log-level=debug -d -p "$PORT:8080" \
         --name "$CANDIDATE_CONTAINER" \
         -e "SPRING_PROFILES_ACTIVE=${PROFILE}" \
+        -e "APP_BASE_URL=${APP_BASE_URL}" \
+        -e "APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS}" \
         -e "HEALTHCHECK_URL=${HEALTHCHECK_URL}" \
         -e "SPRING_DATASOURCE_URL=${POSTGRES_URL}" \
         -e "SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}" \
@@ -523,6 +530,11 @@ diagnose-staging-database:
       allow_failure: true
   script:
     - |
+      if [ -z "${POSTGRES_DIAGNOSTIC_HOST:-}" ]; then
+        echo "POSTGRES_DIAGNOSTIC_HOST is required for the staging database diagnostic"
+        exit 1
+      fi
+
       DIAGNOSTIC_RESULT=0
       for NETWORK_MODE in host default; do
         NETWORK_OPTION=""
@@ -536,7 +548,7 @@ diagnose-staging-database:
           $NETWORK_OPTION \
           --entrypoint /bin/sh \
           "$IMAGE_FULL_NAME" \
-          -c 'busybox nc -w 5 postgresql.icl.gtri.org 5432 </dev/null'; then
+          -c "busybox nc -w 5 $POSTGRES_DIAGNOSTIC_HOST 5432 </dev/null"; then
           echo "PostgreSQL TCP probe failed using $NETWORK_MODE networking"
           DIAGNOSTIC_RESULT=1
         else

@@ -1,15 +1,19 @@
 package gov.niem.tools.api.core.config;
 
+import gov.niem.tools.api.core.cache.ReadOnlyEtagHeaderFilter;
 import gov.niem.tools.api.core.security.SpringSecurityAuditorAware;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.fasterxml.jackson.datatype.hibernate7.Hibernate7Module;
+import java.util.Arrays;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.http.MediaType;
@@ -40,6 +44,8 @@ public class Config {
 
   public static String cmftoolVersion;
 
+  private final String corsAllowedOrigins;
+
   /**
    * Sets configuration fields from the application properties file.
    */
@@ -48,7 +54,8 @@ public class Config {
       @Value("${app.draft}") String draft,
       @Value("${app.cmf.version}") String cmfVersion,
       @Value("${app.cmf.uri}") String cmfUri,
-      @Value("${app.cmftool.version}") String cmftoolVersion
+      @Value("${app.cmftool.version}") String cmftoolVersion,
+      @Value("${app.cors.allowed-origins}") String corsAllowedOrigins
   ) {
 
     Config.baseUrl = baseUrl;
@@ -56,6 +63,7 @@ public class Config {
     Config.cmfVersion = cmfVersion;
     Config.cmfUri = cmfUri;
     Config.cmftoolVersion = cmftoolVersion;
+    this.corsAllowedOrigins = corsAllowedOrigins;
 
   }
 
@@ -76,7 +84,21 @@ public class Config {
       @Override
 
       public void addCorsMappings(@NonNull CorsRegistry registry) {
-        registry.addMapping("/**");
+        registry.addMapping("/**")
+            .allowedOrigins(getCorsAllowedOrigins())
+            .allowedMethods("GET", "POST", "OPTIONS")
+            .allowedHeaders("*")
+            .exposedHeaders(
+                "X-Total-Count",
+                "X-Page-Prev",
+                "X-Page-First",
+                "X-Page-Next",
+                "X-Page-Last",
+                "Content-Disposition",
+                "X-NIEM-Cache-Context",
+                "Cache-Control",
+                "ETag",
+                "Last-Modified");
       }
 
       @Override
@@ -93,6 +115,27 @@ public class Config {
             .mediaType("csv", new MediaType("text", "csv"));
       }
     };
+  }
+
+  /**
+   * Generates ETags only for read-only GET responses.
+   */
+  @Bean
+  public FilterRegistrationBean<ReadOnlyEtagHeaderFilter> readOnlyEtagHeaderFilter() {
+    FilterRegistrationBean<ReadOnlyEtagHeaderFilter> registration =
+        new FilterRegistrationBean<>(new ReadOnlyEtagHeaderFilter());
+    registration.setName("readOnlyEtagHeaderFilter");
+    registration.addUrlPatterns("/*");
+    registration.setOrder(Ordered.LOWEST_PRECEDENCE);
+    registration.setAsyncSupported(true);
+    return registration;
+  }
+
+  private String[] getCorsAllowedOrigins() {
+    return Arrays.stream(this.corsAllowedOrigins.split(","))
+        .map(String::trim)
+        .filter(origin -> !origin.isEmpty())
+        .toArray(String[]::new);
   }
 
   /**

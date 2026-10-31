@@ -347,11 +347,47 @@ Note: When reviewing Javadoc warnings, correct the original `src` file, not the 
 
 ### Environment variables
 
-Use the generic `POSTGRES_URL`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` names for the database connection. Create a local `.env` file with those variables for development. GitLab can provide different values for the same names using environment-scoped variables.
+The application imports an optional root `.env` file. The same variables may be supplied through the process environment, container environment, CI/CD variables, or Spring command-line properties. Never commit `.env` or database credentials.
 
-The variables declared in this file will be imported into `application.yaml` if available via the `spring.config.import` property (optional import).
+Application configuration variables:
 
-There or other ways to include these variables, such as via system or user environment variables and via CI/CD settings.
+| Variable | Required | Default or scope | Description |
+| --- | --- | --- | --- |
+| `POSTGRES_URL` | Yes for database-backed profiles | None | PostgreSQL JDBC connection URL used by the profile datasource configuration. |
+| `POSTGRES_USER` | Yes for database-backed profiles | None | PostgreSQL username. |
+| `POSTGRES_PASSWORD` | Yes for database-backed profiles | None | PostgreSQL password. Keep this secret. |
+| `APP_BASE_URL` | No; required for staging deployment | Profile-specific public API URL | Public API base used in absolute entity, relationship, pagination, and OpenAPI links. |
+| `APP_CORS_ALLOWED_ORIGINS` | No; required for staging deployment | Profile-specific client origins | Comma-separated browser origins authorized for CORS, including third-party frontends. |
+| `SPRING_PROFILES_ACTIVE` | No | `dev` | Selects the Spring profile, such as `dev`, `staging`, `prod`, `mep`, or the build-time `openapi` profile used to generate API documentation. |
+
+The conventional `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` properties may also be used to override the corresponding Spring datasource settings. Deployment jobs use these names when starting the container.
+
+Profile defaults for `APP_BASE_URL` are:
+
+| Profile | Default API base URL |
+| --- | --- |
+| `dev` and `openapi` | `http://localhost:8080/v2` |
+| `prod` | `https://api.niemopen.org/v2` |
+| `mep` | `https://api.niemopen.org/mep` |
+
+For example, a local installation can override the public API base at runtime with:
+
+```bash
+java -jar api-2.0.jar --app.baseUrl=http://localhost:9090/v2
+```
+
+Spring command-line properties take precedence over environment variables and profile configuration. The `APP_BASE_URL` environment variable is the normal choice for container and deployment configuration.
+
+Deployment and CI variables:
+
+| Variable | Required | Scope | Description |
+| --- | --- | --- | --- |
+| `HEALTHCHECK_URL` | Yes for deployment smoke tests | Container/deployment | Actuator health URL used by the container and deployment checks. Docker has a local default, but deployed environments should set it explicitly. |
+| `POSTGRES_DIAGNOSTIC_HOST` | Yes for the manual staging database diagnostic | CI staging administration | PostgreSQL hostname used only for the network reachability probe. |
+| `HTTP_EXPECTED_CMF_VERSION` | Yes for staging HTTP checks | CI staging checks | Expected CMF version. |
+| `HTTP_EXPECTED_CMFTOOL_VERSION` | Yes for staging HTTP checks | CI staging checks | Expected CMFTool version. |
+| `HTTP_EXPECTED_CMF_TO_XSD` | Yes for staging HTTP checks | CI staging checks | Expected CMF-to-XSD result, either `pass` or `known-failure`. |
+| `DAST_TARGET_URL` | Yes when staging DAST is enabled | CI staging security checks | Authorized staging target URL for browser security testing. |
 
 ### Convert Schematron rules to XSL files
 

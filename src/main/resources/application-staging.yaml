@@ -1,6 +1,8 @@
 
 app:
-  baseUrl: https://niem-staging.icl.gtri.org/v2
+  baseUrl: ${APP_BASE_URL}
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
   search:
     index-on-startup: true
 

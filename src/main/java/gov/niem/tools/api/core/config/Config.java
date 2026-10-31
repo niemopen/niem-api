@@ -32,7 +32,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class Config {
 
   // Constant required for use in annotations
-  public static final String BASE_URL = "https://api.niemopen.org/v2";
+  public static final String BASE_URL = "/v2";
 
   public static String baseUrl;
 
@@ -58,7 +58,7 @@ public class Config {
       @Value("${app.cors.allowed-origins}") String corsAllowedOrigins
   ) {
 
-    Config.baseUrl = baseUrl;
+    Config.baseUrl = normalizeBaseUrl(baseUrl);
     Config.draft = draft;
     Config.cmfVersion = cmfVersion;
     Config.cmfUri = cmfUri;
@@ -136,6 +136,13 @@ public class Config {
         .map(String::trim)
         .filter(origin -> !origin.isEmpty())
         .toArray(String[]::new);
+  }
+
+  private static String normalizeBaseUrl(String baseUrl) {
+    if (baseUrl == null || baseUrl.isBlank()) {
+      throw new IllegalArgumentException("app.baseUrl must not be blank");
+    }
+    return baseUrl.replaceFirst("/+$", "");
   }
 
   /**

@@ -1,11 +1,10 @@
 package gov.niem.tools.api;
 
-import gov.niem.tools.api.core.config.Config;
-
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
@@ -32,31 +31,25 @@ public class Application {
    * @return - An OpenAPI object configured with NIEM API defaults.
    */
   @Bean
-  public OpenAPI customOpenApi() {
+  public OpenAPI customOpenApi(
+      @Value("${app.baseUrl}") String baseUrl,
+      @Value("${app.draft}") String draft) {
     String description = "Community support for common NIEM tool functionality to browse and search the model, build and migrate subsets, and check conformance";
 
     return new OpenAPI()
-      .info(
-          new Info()
-              .title("NIEM API 2.0")
-              .description(description)
-              .version(Config.draft)
-              .contact(
-                  new Contact()
-                      .name("NIEMOpen")
-                      .url("https://niemopen.org")))
-      .addServersItem(
-        new Server()
-        .url("https://api.niemopen.org/v2")
-        .description("Production server"))
-      .addServersItem(
-          new Server()
-              .url("https://api.niemopen.org/mep")
-              .description("MEP instance server"))
-      .addServersItem(
-          new Server()
-              .url("http://localhost:8080/v2")
-              .description("Local machine"));
+        .info(
+            new Info()
+                .title("NIEM API 2.0")
+                .description(description)
+                .version(draft)
+                .contact(
+                    new Contact()
+                        .name("NIEMOpen")
+                        .url("https://niemopen.org")))
+        .addServersItem(
+            new Server()
+                .url(baseUrl)
+                .description("Configured public API server"));
   }
 
 }

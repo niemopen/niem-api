@@ -1,6 +1,8 @@
 
 app:
-  baseUrl: https://api.niemopen.org/v2
+  baseUrl: ${APP_BASE_URL:https://api.niemopen.org/v2}
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:https://toolbox.niemopen.org}
   search:
     index-on-startup: true
 

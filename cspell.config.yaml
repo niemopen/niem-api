@@ -24,6 +24,7 @@ words:
   - Configurer
   - CÔTE
   - CUNHA
+  - cutover
   - cyfs
   - D’IVOIRE
   - databind
@@ -46,7 +47,9 @@ words:
   - fips
   - fkey
   - foojay
+  - formedness
   - freefair
+  - frontends
   - FUTUNA
   - Gantt
   - gitlink
@@ -94,9 +97,11 @@ words:
   - OTHERNIEM
   - pageable
   - PARACEL
+  - Phttp
   - plpgsql
   - println
   - projectable
+  - Ptype
   - rawtypes
   - rdfs
   - reindex

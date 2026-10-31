@@ -1,6 +1,8 @@
 
 app:
-  baseUrl: https://api.niemopen.org/mep
+  baseUrl: ${APP_BASE_URL:https://api.niemopen.org/mep}
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:https://toolbox.niemopen.org}
 
 spring:
   datasource:

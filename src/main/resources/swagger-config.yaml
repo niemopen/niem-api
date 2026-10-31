@@ -7,12 +7,8 @@ info:
     name: NIEMOpen
     url: https://niemopen.org
 servers:
-- url: http://localhost:8080/v2
-  description: Local machine
-- url: https://api.niemopen.org/v2
-  description: Production server
-- url: https://api.niemopen.org/mep
-  description: MEP Builder instance on production server
+- url: /v2
+  description: Configured public API server
 security:
   - name:
     - bearerAuthentication

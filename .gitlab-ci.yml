@@ -12,6 +12,7 @@ stages:
   - publish
   - deploy
   - admin
+  - diagnostics
   - post_deploy_testing
   - post_deploy_security
 
@@ -35,18 +36,34 @@ variables:
   PROFILE: $CI_COMMIT_BRANCH
   CONTAINER: $IMAGE-$PROFILE
   IMAGE_FULL_NAME: $ARTIFACTORY_URL/$ARTIFACTORY_REPO/$IMAGE:$PROFILE
+  # Set skip to true in a GitLab CI/CD variable for an operational-only pipeline with manual jobs
+  SKIP_AUTOMATIC_JOBS: "false"
+
+.automatic-job-rules:
+  rules:
+    - if: '$SKIP_AUTOMATIC_JOBS == "true"'
+      when: never
 
 semgrep-sast:
   tags:
     - k8s-linux
+  rules:
+    - !reference [.automatic-job-rules, rules]
+    - when: on_success
 
 secret_detection:
   tags:
     - k8s-linux
+  rules:
+    - !reference [.automatic-job-rules, rules]
+    - when: on_success
 
 dependency-scanning:
   tags:
     - k8s-linux
+  rules:
+    - !reference [.automatic-job-rules, rules]
+    - when: on_success
 
 build-app-jar:
   stage: build
@@ -54,6 +71,7 @@ build-app-jar:
   tags:
     - $SHELL
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
@@ -73,6 +91,7 @@ check-app-tests:
   tags:
     - $SHELL
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$SKIP_TESTS == "true"'
       when: never
     - when: on_success
@@ -96,6 +115,7 @@ check-app-tests:
         export SPRING_DATASOURCE_PASSWORD="$TEST_DATABASE_PASSWORD"
         export SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=1
         export SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0
+        set -x
 
   script:
     - ./gradlew test --no-daemon --console=plain
@@ -114,6 +134,7 @@ check-code-quality:
   tags:
     - $SHELL
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$SKIP_TESTS == "true"'
       when: never
     - when: on_success
@@ -148,6 +169,7 @@ build-and-publish-image:
   variables:
     CONTAINER_IMAGE: "$IMAGE:$PROFILE"
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
@@ -164,6 +186,7 @@ build-and-publish-image:
 check-container-build:
   extends: .container-build-template
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "dev"'
 
 container_scanning:
@@ -173,6 +196,7 @@ container_scanning:
     - k8s-linux
   dependencies: []
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
@@ -191,6 +215,7 @@ dast:
     - k8s-linux
   dependencies: []
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "staging" && $DAST_TARGET_URL'
     - when: never
 
@@ -205,44 +230,38 @@ dast:
     DEPLOY_AUTHFILE: ""
   script:
     - |
+      set -x
+
       # Use a unique name so the candidate can run before it replaces the current container
       CANDIDATE_CONTAINER="${CONTAINER}-candidate-${CI_PIPELINE_ID}"
       PREVIOUS_CONTAINER="${CONTAINER}-previous-${CI_PIPELINE_ID}"
       OLD_CONTAINER_EXISTS=false
 
-      if [ -z "${APP_BASE_URL:-}" ] || [ -z "${APP_CORS_ALLOWED_ORIGINS:-}" ]; then
-        echo "Deployment requires APP_BASE_URL and APP_CORS_ALLOWED_ORIGINS"
+      if [ "$PROFILE" = "staging" ] \
+        && { [ -z "${APP_BASE_URL:-}" ] || [ -z "${APP_CORS_ALLOWED_ORIGINS:-}" ]; }; then
+        echo "Staging deployment requires APP_BASE_URL and APP_CORS_ALLOWED_ORIGINS"
         exit 1
       fi
 
-      # Stop the current container but retain it for rollback
-      if podman --remote -c "$SERVER" container inspect "$CONTAINER" >/dev/null 2>&1; then
-        OLD_CONTAINER_EXISTS=true
-        podman --remote -c "$SERVER" stop "$CONTAINER" || true
+      APP_CONFIG_ARGS=()
+      if [ -n "${APP_BASE_URL:-}" ]; then
+        APP_CONFIG_ARGS+=("--env=APP_BASE_URL=${APP_BASE_URL}")
+      fi
+      if [ -n "${APP_CORS_ALLOWED_ORIGINS:-}" ]; then
+        APP_CONFIG_ARGS+=("--env=APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS}")
       fi
 
-      podman --remote -c "$SERVER" rm -f "$CANDIDATE_CONTAINER" >/dev/null 2>&1 || true
+    # Stop the current container but retain it for rollback.
+    - podman --remote -c "$SERVER" container exists "$CONTAINER" && OLD_CONTAINER_EXISTS=true && podman --remote -c "$SERVER" stop "$CONTAINER" || true
+    - podman --remote -c "$SERVER" rm -f "$CANDIDATE_CONTAINER" >/dev/null 2>&1 || true
 
-      # Start the candidate with the environment-scoped health-check URL
-      if ! podman --remote -c "$SERVER" run \
-        --restart=unless-stopped \
-        ${DEPLOY_AUTHFILE} \
-        --log-level=debug -d -p "$PORT:8080" \
-        --name "$CANDIDATE_CONTAINER" \
-        -e "SPRING_PROFILES_ACTIVE=${PROFILE}" \
-        -e "APP_BASE_URL=${APP_BASE_URL}" \
-        -e "APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS}" \
-        -e "HEALTHCHECK_URL=${HEALTHCHECK_URL}" \
-        -e "SPRING_DATASOURCE_URL=${POSTGRES_URL}" \
-        -e "SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}" \
-        -e "SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}" \
-        -v "${VOLUME_1}" \
-        -v "${VOLUME_2}" \
-        "$IMAGE_FULL_NAME"; then
-        podman --remote -c "$SERVER" start "$CONTAINER" >/dev/null 2>&1 || true
-        exit 1
-      fi
+    # Start the candidate with the environment-scoped health-check URL.
+    - CANDIDATE_RUN_STATUS=0
+    - podman --remote -c "$SERVER" run --restart=unless-stopped ${DEPLOY_AUTHFILE} --log-level=debug -d -p "$PORT:8080" --name "$CANDIDATE_CONTAINER" "${APP_CONFIG_ARGS[@]}" -e "SPRING_PROFILES_ACTIVE=${PROFILE}" -e "HEALTHCHECK_URL=${HEALTHCHECK_URL}" -e "SPRING_DATASOURCE_URL=${POSTGRES_URL}" -e "SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}" -e "SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}" -v "${VOLUME_1}" -v "${VOLUME_2}" "$IMAGE_FULL_NAME" || CANDIDATE_RUN_STATUS=$?
 
+    - if [ "$CANDIDATE_RUN_STATUS" -ne 0 ]; then podman --remote -c "$SERVER" start "$CONTAINER" >/dev/null 2>&1 || true; exit 1; fi
+
+    - |
       # Wait for Spring Boot to report a healthy application before promotion
       HEALTH_STATUS="starting"
       for ATTEMPT in $(seq 1 60); do
@@ -284,7 +303,7 @@ dast:
         podman --remote -c "$SERVER" rm -f "$PREVIOUS_CONTAINER"
       fi
   after_script:
-    - podman --remote -c $SERVER image prune -f
+    # Retain previous remote images so rollback remains possible.
     - podman --remote -c $SERVER logout $ARTIFACTORY_URL || true
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all
@@ -294,6 +313,7 @@ deploy:
   variables:
     DEPLOY_AUTHFILE: "--authfile=$AUTH_FILE"
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "staging"'
       when: always
     - if: '$CI_COMMIT_BRANCH == "prod"'
@@ -319,9 +339,6 @@ deploy-local-image:
     - if: '$CI_COMMIT_BRANCH == "mep"'
       when: manual
       allow_failure: true
-  before_script:
-    - echo $IMAGE_FULL_NAME
-    - podman --remote -c $SERVER image inspect $IMAGE_FULL_NAME
 
 .restart-template:
   stage: deploy
@@ -365,29 +382,29 @@ check-smoke-test:
   tags:
     - $SHELL
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "staging"'
     - if: '$CI_COMMIT_BRANCH == "prod"'
     - if: '$CI_COMMIT_BRANCH == "mep"'
-  script:
+  before_script:
     - |
+      set -x
       if [ -z "$HEALTHCHECK_URL" ]; then
         echo "HEALTHCHECK_URL is required for deployment smoke tests"
         exit 1
       fi
 
       API_BASE_URL="${HEALTHCHECK_URL%/actuator/health}"
+      set +x
+  script:
+    # Confirm the deployed container still reports healthy after promotion
+    - podman --remote -c "$SERVER" exec "$CONTAINER" wget -q -O - "$HEALTHCHECK_URL" >/dev/null
 
-      # Confirm the deployed container still reports healthy after promotion
-      podman --remote -c "$SERVER" exec "$CONTAINER" \
-        wget -q -O - "$HEALTHCHECK_URL" >/dev/null
+    # Confirm a representative application endpoint responds
+    - podman --remote -c "$SERVER" exec "$CONTAINER" wget -q -O - "$API_BASE_URL/version" >/dev/null
 
-      # Confirm a representative application endpoint responds
-      podman --remote -c "$SERVER" exec "$CONTAINER" \
-        wget -q -O - "$API_BASE_URL/version" >/dev/null
-
-      # Confirm the API can execute a read-only database query
-      podman --remote -c "$SERVER" exec "$CONTAINER" \
-        wget -q -O - "$API_BASE_URL/stewards/count" >/dev/null
+    # Confirm the API can execute a read-only database query
+    - podman --remote -c "$SERVER" exec "$CONTAINER" wget -q -O - "$API_BASE_URL/stewards/count" >/dev/null
 
 .httpyac-post-deploy-template:
   stage: post_deploy_testing
@@ -401,16 +418,17 @@ check-smoke-test:
     - $SHELL
   before_script:
     - |
+      set -x
       if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
         echo "httpYac post-deployment checks require node and npm on the shell runner"
         exit 1
       fi
-
-      node --version
-      npm --version
-      npm ci --ignore-scripts --no-audit --no-fund
-      mkdir -p build
-
+      set +x
+    - node --version
+    - npm --version
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - mkdir -p build
+    - |
       if [ -z "$HEALTHCHECK_URL" ]; then
         echo "HEALTHCHECK_URL is required for httpYac post-deployment checks"
         exit 1
@@ -422,6 +440,7 @@ check-smoke-test:
 check-http-api-staging:
   extends: .httpyac-post-deploy-template
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "staging"'
   script:
     - |
@@ -434,46 +453,18 @@ check-http-api-staging:
         echo "Staging httpYac checks require HTTP_EXPECTED_CMF_VERSION, HTTP_EXPECTED_CMFTOOL_VERSION, and HTTP_EXPECTED_CMF_TO_XSD environment-scoped variables"
         exit 1
       fi
-
-      npm run http:test:smoke:junit -- \
-        --env localhost \
-        --var "baseUrl=$API_BASE_URL" \
-        --var "expectedCmfVersion=$HTTP_EXPECTED_CMF_VERSION" \
-        --var "expectedCmftoolVersion=$HTTP_EXPECTED_CMFTOOL_VERSION" \
-        --var "expectedCmfToXsd=$HTTP_EXPECTED_CMF_TO_XSD"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      npm run http:test:golden:junit -- --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      npm run http:test:negative:junit -- --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      npm run http:test:validation-formats:junit -- --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      npm run http:test:assertions:junit -- \
-        --env localhost \
-        --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      npm run http:test:search:junit -- \
-        --env localhost \
-        --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      exit "$TEST_STATUS"
+    - npm run http:test:smoke:junit -- --env localhost --var "baseUrl=$API_BASE_URL" --var "expectedCmfVersion=$HTTP_EXPECTED_CMF_VERSION" --var "expectedCmftoolVersion=$HTTP_EXPECTED_CMFTOOL_VERSION" --var "expectedCmfToXsd=$HTTP_EXPECTED_CMF_TO_XSD"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - npm run http:test:golden:junit -- --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - npm run http:test:negative:junit -- --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - npm run http:test:validation-formats:junit -- --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - npm run http:test:assertions:junit -- --env localhost --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - npm run http:test:search:junit -- --env localhost --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - exit "$TEST_STATUS"
   artifacts:
     when: always
     expose_as: "Staging httpYac reports"
     paths:
-       - build/reports/http/*.xml
+       - build/reports/http/
     reports:
       junit:
          - build/reports/http/http-smoke-tests.xml
@@ -486,77 +477,26 @@ check-http-api-staging:
 check-http-api-production:
   extends: .httpyac-post-deploy-template
   rules:
+    - !reference [.automatic-job-rules, rules]
     - if: '$CI_COMMIT_BRANCH == "prod"'
   script:
     - |
       set +e
       TEST_STATUS=0
-
-       npm run http:test:smoke:junit -- --env prod --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-       npm run http:test:golden:junit -- --env prod --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      npm run http:test:search:junit -- --env prod --var "baseUrl=$API_BASE_URL"
-      RESULT=$?
-      if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
-
-      exit "$TEST_STATUS"
+    - npm run http:test:smoke:junit -- --env prod --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - npm run http:test:golden:junit -- --env prod --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - npm run http:test:search:junit -- --env prod --var "baseUrl=$API_BASE_URL"; RESULT=$?; if [ "$RESULT" -ne 0 ]; then TEST_STATUS="$RESULT"; fi
+    - exit "$TEST_STATUS"
   artifacts:
     when: always
     expose_as: "Production httpYac reports"
     paths:
-       - build/reports/http/*.xml
+       - build/reports/http/
     reports:
       junit:
          - build/reports/http/http-smoke-tests.xml
          - build/reports/http/http-golden-tests.xml
          - build/reports/http/http-search-tests.xml
-
-diagnose-staging-database:
-  stage: admin
-  environment: staging
-  needs: []
-  dependencies: []
-  resource_group: deployment-staging
-  tags:
-    - $SHELL
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "staging"'
-      when: manual
-      allow_failure: true
-  script:
-    - |
-      if [ -z "${POSTGRES_DIAGNOSTIC_HOST:-}" ]; then
-        echo "POSTGRES_DIAGNOSTIC_HOST is required for the staging database diagnostic"
-        exit 1
-      fi
-
-      DIAGNOSTIC_RESULT=0
-      for NETWORK_MODE in host default; do
-        NETWORK_OPTION=""
-        if [ "$NETWORK_MODE" = "host" ]; then
-          NETWORK_OPTION="--network=host"
-        fi
-
-        echo "Testing PostgreSQL reachability using $NETWORK_MODE networking"
-        if ! podman --remote -c "$SERVER" run --rm \
-          --name "niem-api-db-diagnostic-${CI_PIPELINE_ID}-${NETWORK_MODE}" \
-          $NETWORK_OPTION \
-          --entrypoint /bin/sh \
-          "$IMAGE_FULL_NAME" \
-          -c "busybox nc -w 5 $POSTGRES_DIAGNOSTIC_HOST 5432 </dev/null"; then
-          echo "PostgreSQL TCP probe failed using $NETWORK_MODE networking"
-          DIAGNOSTIC_RESULT=1
-        else
-          echo "PostgreSQL TCP probe succeeded using $NETWORK_MODE networking"
-        fi
-      done
-
-      exit "$DIAGNOSTIC_RESULT"
 
 show-app-logs:
   stage: admin
@@ -598,5 +538,117 @@ show-deployment-status:
   script:
     - podman --remote -c $SERVER image ls
     - podman --remote -c $SERVER container ls --all
-    - podman --remote -c $SERVER container inspect $CONTAINER
     - podman --remote -c $SERVER system df
+
+inspect-deployment:
+  stage: diagnostics
+  environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  needs: []
+  resource_group: deployment-$CI_COMMIT_BRANCH
+  tags:
+    - $SHELL
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "mep"'
+      when: manual
+      allow_failure: true
+    - when: never
+  script:
+    - |
+      set -u
+      set -x
+      INSPECTION_STATUS=0
+
+      echo "Deployment image inspection"
+      if ! podman --remote -c "$SERVER" image inspect "$IMAGE_FULL_NAME"; then
+        echo "Deployment image was not found: $IMAGE_FULL_NAME"
+        INSPECTION_STATUS=1
+      fi
+
+      echo "Deployment container inspection"
+      if ! podman --remote -c "$SERVER" container inspect "$CONTAINER"; then
+        echo "Deployment container was not found: $CONTAINER"
+      fi
+
+      exit "$INSPECTION_STATUS"
+
+preview-container-storage:
+  stage: diagnostics
+  environment: $CI_COMMIT_BRANCH
+  dependencies: []
+  needs: []
+  resource_group: deployment-$CI_COMMIT_BRANCH
+  tags:
+    - $SHELL
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
+      allow_failure: true
+    - if: '$CI_COMMIT_BRANCH == "mep"'
+      when: manual
+      allow_failure: true
+    - when: never
+  script:
+    - set -eux
+    - echo "Podman storage preview"
+    - echo "This is read-only. Podman has no exact dry-run option for system prune --external."
+    - echo "The preview reports current resources and storage consistency; it does not predict every path prune will remove."
+    - echo "The external prune targets unreferenced storage leftovers, not ordinary tagged images."
+    - podman --remote -c "$SERVER" info
+    - podman --remote -c "$SERVER" container ls --all
+    - podman --remote -c "$SERVER" image ls --all
+    - podman --remote -c "$SERVER" volume ls
+    - podman --remote -c "$SERVER" system df
+    - podman --remote -c "$SERVER" system check --quick
+
+diagnose-staging-database:
+  stage: diagnostics
+  environment: staging
+  needs: []
+  dependencies: []
+  resource_group: deployment-staging
+  tags:
+    - $SHELL
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      when: manual
+      allow_failure: true
+  script:
+    - |
+      set -x
+      if [ -z "${POSTGRES_DIAGNOSTIC_HOST:-}" ]; then
+        echo "POSTGRES_DIAGNOSTIC_HOST is required for the staging database diagnostic"
+        exit 1
+      fi
+
+      DIAGNOSTIC_RESULT=0
+      for NETWORK_MODE in host default; do
+        NETWORK_OPTION=""
+        if [ "$NETWORK_MODE" = "host" ]; then
+          NETWORK_OPTION="--network=host"
+        fi
+
+        echo "Testing PostgreSQL reachability using $NETWORK_MODE networking"
+        if ! podman --remote -c "$SERVER" run --rm \
+          --name "niem-api-db-diagnostic-${CI_PIPELINE_ID}-${NETWORK_MODE}" \
+          $NETWORK_OPTION \
+          --entrypoint /bin/sh \
+          "$IMAGE_FULL_NAME" \
+          -c "busybox nc -w 5 $POSTGRES_DIAGNOSTIC_HOST 5432 </dev/null"; then
+          echo "PostgreSQL TCP probe failed using $NETWORK_MODE networking"
+          DIAGNOSTIC_RESULT=1
+        else
+          echo "PostgreSQL TCP probe succeeded using $NETWORK_MODE networking"
+        fi
+      done
+
+      exit "$DIAGNOSTIC_RESULT"

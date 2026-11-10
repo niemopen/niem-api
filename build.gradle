@@ -1,12 +1,12 @@
 plugins {
   id 'application'
-	id 'java'
+  id 'java'
   id 'groovy'
-  id "io.github.ben-manes.versions" version "0.66.0"
-  id "io.freefair.lombok" version "8.14.4"
-	id 'io.spring.dependency-management' version '1.1.7'
+  id 'io.github.ben-manes.versions' version '0.66.0'
+  id 'io.freefair.lombok' version '8.14.4'
+  id 'io.spring.dependency-management' version '1.1.7'
   id 'org.springdoc.openapi-gradle-plugin' version '1.9.0'
-  id 'org.springframework.boot' version '4.1.1'
+  id 'org.springframework.boot' version '4.1.2'
   id 'checkstyle'
 }
 
@@ -14,6 +14,7 @@ group = 'gov.niem.tools'
 version = '2.0'
 project.ext.draft = '2.0-alpha09-SNAPSHOT'
 
+// The application plugin and Spring Boot both use the same application entry point.
 application {
   mainClass = 'gov.niem.tools.api.Application'
 }
@@ -25,10 +26,12 @@ java {
   }
 }
 
+// Keep the Lombok version explicit because it must support the Java 25 toolchain.
 lombok {
   version = '1.18.48'
 }
 
+// Apply shared test, toolchain, and documentation defaults to the CMFTool subprojects.
 subprojects {
   apply plugin: 'java'
 
@@ -53,57 +56,66 @@ subprojects {
   }
 }
 
+// Spring Boot uses the same entry point when launching the application or OpenAPI profile.
 springBoot {
   mainClass = 'gov.niem.tools.api.Application'
 }
 
-repositories {
-	mavenCentral()
-}
-
+// Dependency repositories are centralized in settings.gradle, including Red Hat's GA repository.
 configurations {
   httpJunitReport
+
+  compileOnly {
+    extendsFrom annotationProcessor
+  }
+
+  testImplementation {
+    exclude group: 'com.vaadin.external.google', module: 'android-json'
+  }
 }
 
 dependencies {
-
+  // Source-based CMFTool projects provide the CMF model and transformation implementations.
   implementation project(':app-cmftool')
   implementation project(':app-scheval')
   implementation project(':lib-cmf')
   implementation project(':lib-util')
 
+  // The BOM keeps Hibernate Search, Hibernate ORM, and Lucene versions compatible.
   implementation platform('org.hibernate.search:hibernate-search-platform-bom:8.4.0.Final')
 
-  implementation 'com.fasterxml.jackson.core:jackson-core'
-  implementation 'com.fasterxml.jackson.core:jackson-databind'
-  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
-  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-csv'
-  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformats-text:2.21.5'
-  implementation 'com.fasterxml.jackson.datatype:jackson-datatype-hibernate7:2.21.5'
-  implementation 'com.fasterxml.jackson:jackson-bom'
+  // Jackson components use the Red Hat patch stream where a supported artifact is published.
+  implementation 'com.fasterxml.jackson.core:jackson-annotations:2.21.7.redhat-00001'
+  implementation 'com.fasterxml.jackson.core:jackson-core:2.21.8.redhat-00001'
+  implementation 'com.fasterxml.jackson.core:jackson-databind:2.21.8.redhat-00001'
+  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-csv:2.21.7.redhat-00001'
+  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml:2.21.8.redhat-00001'
+  implementation 'com.fasterxml.jackson.dataformat:jackson-dataformats-text:2.21.8.redhat-00001'
+  implementation 'com.fasterxml.jackson.datatype:jackson-datatype-hibernate7:2.21.8.redhat-00001'
 
+  // Therapi supplies runtime Javadocs used by the API documentation generation.
   implementation 'com.github.therapi:therapi-runtime-javadoc:0.15.0'
+  annotationProcessor 'com.github.therapi:therapi-runtime-javadoc-scribe:0.15.0'
+
+  implementation 'com.google.code.gson:gson:2.14.0'
 
   implementation 'commons-io:commons-io:2.22.0'
 
   implementation 'net.lingala.zip4j:zip4j:2.11.6'
 
-  implementation 'com.google.code.gson:gson:2.14.0'
-
-  implementation 'org.apache.commons:commons-lang3:3.21.0'
-
+  // Saxon and XML Resolver support the bundled XSLT and Schematron validators.
   implementation 'net.sf.saxon:Saxon-HE:12.8'
 
+  implementation 'org.apache.commons:commons-lang3:3.21.0'
   implementation 'org.apache.commons:commons-csv:1.14.1'
 
   implementation 'org.apache.lucene:lucene-backward-codecs'
 
+  // Envers records entity history used by auditing and the internal history harness.
   implementation 'org.hibernate.orm:hibernate-envers'
 
   implementation 'org.hibernate.search:hibernate-search-mapper-orm'
   implementation 'org.hibernate.search:hibernate-search-backend-lucene'
-
-  implementation 'org.json:json:20260814'
 
   implementation 'org.postgresql:postgresql:42.7.14'
 
@@ -111,70 +123,60 @@ dependencies {
 
   implementation 'org.springframework.boot:spring-boot-starter-actuator'
   implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-  // implementation 'org.springframework.boot:spring-boot-starter-security'
   implementation 'org.springframework.boot:spring-boot-starter-validation'
   implementation 'org.springframework.boot:spring-boot-starter-web'
 
-  // Saxon dependency is missing at runtime and needs to be included explicitly
   implementation 'org.xmlresolver:xmlresolver:6.0.14'
 
-	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+  developmentOnly 'org.springframework.boot:spring-boot-devtools'
+  annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
-	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
-
-  annotationProcessor 'com.github.therapi:therapi-runtime-javadoc-scribe:0.15.0'
-
+  // Java tests run through the JUnit Platform supplied by Spring Boot.
   testImplementation 'org.springframework.boot:spring-boot-starter-test'
 
+  // Ant converts httpYac JUnit XML into the optional local HTML report.
   httpJunitReport 'org.apache.ant:ant:1.10.18'
   httpJunitReport 'org.apache.ant:ant-junit:1.10.18'
-  httpJunitReport 'xalan:xalan:2.7.3'
 }
 
-compileJava {
-  // options.compilerArgs += ['-parameters', '-Xlint:deprecation']
-  options.compilerArgs.add('-parameters')
-  options.compilerArgs.add('-Xlint:deprecation')
-  options.compilerArgs.add('-Xlint:path')
+tasks.withType(JavaCompile).configureEach {
+  options.compilerArgs.addAll(['-parameters', '-Xlint:deprecation', '-Xlint:path'])
   options.encoding = 'UTF-8'
 }
 
-configurations {
-	compileOnly {
-		extendsFrom annotationProcessor
-	}
-  testImplementation {
-    exclude group: 'com.vaadin.external.google', module: 'android-json'
-  }
+// Exclude legacy Xalan artifacts and retain the Jandex compatibility constraint for all graphs.
+configurations.configureEach {
+  // CMFTool declares legacy Xalan artifacts transitively; keep them out of application graphs.
+  exclude group: 'xalan', module: 'xalan'
+  exclude group: 'xalan', module: 'serializer'
+
+  // Hibernate Search currently requires this compatible Jandex line.
+  resolutionStrategy.force 'io.smallrye:jandex:3.1.2'
 }
 
-configurations.all {
-  resolutionStrategy {
-    resolutionStrategy.force 'io.smallrye:jandex:3.1.2'
-
-    // CMF Tool is on version 12.5
-    resolutionStrategy.force 'net.sf.saxon:Saxon-HE:12.8'
-
-    resolutionStrategy.force 'org.xmlresolver:xmlresolver:6.0.14'
-
-    // failOnVersionConflict()
-  }
-}
-
-processResources {
+// Expand build metadata into the application and OpenAPI resource templates.
+tasks.named('processResources') {
   filesMatching(['application.yaml', 'swagger-config.yaml']) {
     // Make application version available to the code and open-api file
     expand(project.properties)
   }
 }
 
-test {
-	useJUnitPlatform()
+// The root project owns the application test task; subprojects configure their own test tasks above.
+tasks.named('test') {
+  useJUnitPlatform()
 }
 
 def npmExecutable = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
 def httpEnvironment = providers.gradleProperty('httpEnv').orElse('localhost')
 
+/**
+ * Registers an HTTP verification task backed by one pinned npm script.
+ *
+ * @param taskName Gradle task name
+ * @param npmScript package.json script name
+ * @param description task description shown by Gradle
+ */
 def registerHttpNpmTask = { String taskName, String npmScript, String description ->
   tasks.register(taskName, Exec) {
     group = 'verification'
@@ -183,28 +185,61 @@ def registerHttpNpmTask = { String taskName, String npmScript, String descriptio
   }
 }
 
+/** Runs the curated assertion-backed HTTP checks selected as the default API verification task. */
 tasks.register('httpTest') {
   group = 'verification'
   description = 'Runs the curated assertion-backed httpYac request tests'
   dependsOn tasks.named('httpTestAssertions')
 }
 
+// Runs the full exploratory request collection.
 registerHttpNpmTask('httpTestFull', 'http:test:full', 'Runs the full non-template httpYac request collection')
+
+// Runs the small post-deployment smoke request set.
 registerHttpNpmTask('httpTestSmoke', 'http:test:smoke', 'Runs the httpYac smoke request tests')
+
+// Verifies JSON and CSV validation response formats.
 registerHttpNpmTask('httpTestValidationFormats', 'http:test:validation-formats', 'Runs the parameterized validation-format httpYac tests')
+
+// Compares stable transformation responses with golden files.
 registerHttpNpmTask('httpTestGolden', 'http:test:golden', 'Runs the httpYac golden-file tests')
+
+// Checks the invalid-CMF response contract.
 registerHttpNpmTask('httpTestNegative', 'http:test:negative', 'Runs the invalid-CMF httpYac test')
+
+// Runs the curated assertion-backed request set.
 registerHttpNpmTask('httpTestAssertions', 'http:test:assertions', 'Runs the curated assertion-backed httpYac request tests')
+
+// Runs the full request collection and writes JUnit XML.
 registerHttpNpmTask('httpTestJunit', 'http:test:junit', 'Runs the full httpYac request collection and writes JUnit XML')
+
+// Writes JUnit XML for the smoke request set.
 registerHttpNpmTask('httpTestSmokeJunit', 'http:test:smoke:junit', 'Runs the httpYac smoke tests and writes JUnit XML')
+
+// Writes JUnit XML for golden-file checks.
 registerHttpNpmTask('httpTestGoldenJunit', 'http:test:golden:junit', 'Runs the httpYac golden tests and writes JUnit XML')
+
+// Writes JUnit XML for the invalid-CMF check.
 registerHttpNpmTask('httpTestNegativeJunit', 'http:test:negative:junit', 'Runs the invalid-CMF test and writes JUnit XML')
+
+// Runs search API assertions.
 registerHttpNpmTask('httpTestSearch', 'http:test:search', 'Runs the assertion-backed search httpYac tests')
+
+// Writes JUnit XML for search API assertions.
 registerHttpNpmTask('httpTestSearchJunit', 'http:test:search:junit', 'Runs search httpYac tests and writes JUnit XML')
+
+// Rebuilds the local search index before search assertions.
 registerHttpNpmTask('httpTestSearchRebuild', 'http:test:search:rebuild', 'Rebuilds the local search index through httpYac')
+
+// Writes JUnit XML for the curated assertion-backed request set.
 registerHttpNpmTask('httpTestAssertionsJunit', 'http:test:assertions:junit', 'Runs assertion-backed tests and writes JUnit XML')
+
+// Writes JUnit XML for JSON and CSV validation response checks.
 registerHttpNpmTask('httpTestValidationFormatsJunit', 'http:test:validation-formats:junit', 'Runs validation-format tests and writes JUnit XML')
 
+/**
+ * Combines existing httpYac JUnit reports into a browsable local HTML report.
+ */
 tasks.register('httpJunitHtml') {
   group = 'verification'
   description = 'Generates a browsable HTML report from httpYac JUnit XML reports'
@@ -249,46 +284,38 @@ tasks.register('httpJunitHtml') {
 
 // CHECKSTYLE SUPPORT *************************************
 
+/** Configures the project's pinned Checkstyle version. */
 checkstyle {
-  // https://checkstyle.sourceforge.io/version/9.3/
-  println "Checkstyle version " + checkstyle.toolVersion
   toolVersion = "9.3"
-  println "Checkstyle version " + checkstyle.toolVersion
 }
 
+/** Limits main-source Checkstyle to the application package. */
 checkstyleMain {
   source = 'src/main/java/gov/niem/tools/api'
 }
 
+/** Checks all test sources with the same Checkstyle configuration. */
 checkstyleTest {
   source = 'src/test'
 }
 
 // JAVADOC SUPPORT ****************************************
 
+/**
+ * Generates repository-local Javadocs while excluding the external CMFTool source tree.
+ */
 javadoc {
   source = sourceSets.main.allJava
   options.tags = ["todo", "example"]
   options.addBooleanOption('notimestamp', true)
   options.addStringOption('Xdoclint:missing', '-quiet')
-  // options.addStringOption('Xdoclint:none', '-quiet')
-  options.destinationDirectory = file("/docs/javadoc")
-  // include("gov/niem/tools/api/**")
+  options.destinationDirectory = file('docs/javadoc')
   exclude "org/mitre/**", "**libs/**"
 }
 
-// task copyJavadocs(type: Copy) {
-//   group = "documentation"
-//   description = "Copy generated Javadoc to /docs/javadoc/"
-//   println "Copying generated Javadoc to /docs/javadoc/"
-//   from "build/docs/javadoc"
-//   into "/docs/javadoc"
-// }
-
-// javadoc.finalizedBy copyJavadocs
-
 // OpenAPI SUPPORT ****************************************
 
+/** Configures the local Spring Boot process used to generate the checked-in OpenAPI document. */
 openApi {
   apiDocsUrl.set("http://localhost:8080/v2/api-docs")
   customBootRun {
@@ -299,29 +326,37 @@ openApi {
   }
 }
 
-task copyOpenApi(type: Copy) {
-  group = "documentation"
-  description = "Copy the OpenAPI JSON file to /docs/"
-  from "build/openapi.json"
-  into "/docs/"
+/** Copies the generated OpenAPI document into the repository's docs directory. */
+tasks.register('copyOpenApi', Copy) {
+  group = 'documentation'
+  description = 'Copies the generated OpenAPI JSON file to docs/'
+  from layout.buildDirectory.file('openapi.json')
+  into layout.projectDirectory.dir('docs')
 }
 
-generateOpenApiDocs.finalizedBy copyOpenApi
-
-
-// Install or update submodules ****************************************
-
-task submodules(type: Exec) {
-  group = "build setup"
-  description = "Updates CMF and CMF Tool"
-  commandLine "git", "submodule", "update", "--init", "--recursive", "--remote"
+/** Makes OpenAPI generation publish its output to the checked-in documentation path. */
+tasks.named('generateOpenApiDocs').configure {
+  finalizedBy tasks.named('copyOpenApi')
 }
+
+
+// SUBMODULE SUPPORT ****************************************
+
+/** Initializes the pinned CMF and CMFTool submodules without changing their revisions. */
+tasks.register('submodules', Exec) {
+  group = 'build setup'
+  description = 'Initializes the pinned CMF and CMFTool submodules'
+  commandLine 'git', 'submodule', 'update', '--init', '--recursive'
+}
+
+// ADMIN TASK SUPPORT ****************************************
 
 def typeEditRequest = providers.gradleProperty('typeEditRequest')
 def typeEditProfile = providers.gradleProperty('typeEditProfile')
 def typeEditConfirm = providers.gradleProperty('typeEditConfirm')
 def typeEditApply = providers.gradleProperty('typeEditApply').map { Boolean.parseBoolean(it) }
 
+/** Runs the explicit internal type-edit administrative harness. */
 tasks.register('typeEdit', JavaExec) {
   group = 'application'
   description = 'Runs the explicit internal type-edit administrative harness'
@@ -345,6 +380,7 @@ tasks.register('typeEdit', JavaExec) {
 def typeHistoryRequest = providers.gradleProperty('typeHistoryRequest')
 def typeHistoryProfile = providers.gradleProperty('typeHistoryProfile')
 
+/** Reads persisted Type history through the internal Envers harness. */
 tasks.register('typeHistory', JavaExec) {
   group = 'application'
   description = 'Reads persisted Type history through the internal Envers harness'

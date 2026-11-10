@@ -50,7 +50,7 @@ The root `package.json` is the private Node package for httpYac request tests. T
 - `build/reports/http/http-validation-formats.xml` contains JSON/CSV validation-format results.
 - `build/reports/http/html/junit-noframes.html` contains the combined local HTML report.
 
-The Ant and Xalan dependencies used by `httpJunitHtml` are isolated in the `httpJunitReport` Gradle configuration and are not application runtime dependencies.
+The Ant JUnit reporting dependencies are isolated in the `httpJunitReport` Gradle configuration and are not application runtime dependencies.
 
 ## Java Test Coverage
 

@@ -9,6 +9,9 @@ import org.mitre.niem.cmf.ModelXMLReader;
 import org.mitre.niem.cmf.ModelXMLWriter;
 import org.mitre.niem.cmf.PropertyAssociation;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -16,8 +19,6 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import lombok.extern.log4j.Log4j2;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -141,9 +142,9 @@ public class CmfUtils {
     xml = xml.replace("cmf/1.0/\">", "cmf/1.0/\"");
 
     if (mediaType == AppMediaType.json) {
-      JSONObject json = JsonUtils.xmlToJson(xml);
+      JsonNode json = JsonUtils.xmlToJson(xml);
       refactorContext(json);
-      return json.toString(2);
+      return json.toPrettyString();
     }
 
     return xml;
@@ -181,21 +182,24 @@ public class CmfUtils {
 
   }
 
-  private static void refactorContext(JSONObject json) throws JSONException {
-    JSONObject model = json.getJSONObject("Model");
-    JSONObject context = new JSONObject();
+  private static void refactorContext(JsonNode json) {
+    ObjectNode root = (ObjectNode) json;
+    ObjectNode model = root.has("Model")
+        ? (ObjectNode) root.get("Model")
+        : root;
+    ObjectNode context = JsonNodeFactory.instance.objectNode();
 
-    context.put("xmlns", model.getString("xmlns"));
-    context.put("xmlns:cmf", model.getString("xmlns:cmf"));
-    context.put("xmlns:xsi", model.getString("xmlns:xsi"));
-    context.put("xmlns:structures", model.getString("xmlns:structures"));
+    context.set("xmlns", model.get("xmlns"));
+    context.set("xmlns:cmf", model.get("xmlns:cmf"));
+    context.set("xmlns:xsi", model.get("xmlns:xsi"));
+    context.set("xmlns:structures", model.get("xmlns:structures"));
 
     model.remove("xmlns");
     model.remove("xmlns:cmf");
     model.remove("xmlns:xsi");
     model.remove("xmlns:structures");
 
-    model.put("@context", context);
+    model.set("@context", context);
   }
 
   /**

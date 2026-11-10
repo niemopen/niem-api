@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -30,8 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -216,21 +216,22 @@ public class TransformTest {
   public void checkCmfToJsonSchema() throws Exception {
     String expected = TestUtils.getResourcesFileText(PATH_CRASH_DRIVER_JSON);
     String actual = getTransformAsString(TransformFrom.cmf, TransformTo.json_schema, PATH_CRASH_DRIVER_CMF);
-    assertEquals(normalizeJson(new JSONObject(expected)), normalizeJson(new JSONObject(actual)));
+    ObjectMapper mapper = new ObjectMapper();
+    assertEquals(normalizeJson(mapper.readTree(expected)), normalizeJson(mapper.readTree(actual)));
   }
 
-  private Object normalizeJson(Object value) {
-    if (value instanceof JSONObject object) {
+  private Object normalizeJson(JsonNode value) {
+    if (value.isObject()) {
       Map<String, Object> normalized = new TreeMap<>();
-      for (String key : object.keySet()) {
-        normalized.put(key, normalizeJson(object.get(key)));
-      }
+      value.properties().forEach(entry -> {
+        normalized.put(entry.getKey(), normalizeJson(entry.getValue()));
+      });
       return normalized;
     }
-    if (value instanceof JSONArray array) {
+    if (value.isArray()) {
       List<Object> normalized = new ArrayList<>();
-      for (int i = 0; i < array.length(); i++) {
-        normalized.add(normalizeJson(array.get(i)));
+      for (JsonNode item : value) {
+        normalized.add(normalizeJson(item));
       }
       normalized.sort(Comparator.comparing(Object::toString));
       return normalized;

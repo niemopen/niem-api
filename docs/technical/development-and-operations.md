@@ -9,6 +9,8 @@ The servlet context path is `/v2`. Shared configuration includes the base URL, C
 
 The application imports an optional root `.env` file. Environment variables may also be supplied through the process environment, container configuration, CI variables, or Spring command-line properties. Credentials remain external to source and generated documentation.
 
+Dependency resolution uses Maven Central and the Red Hat GA repository for Red Hat-supported patched dependencies.
+
 Important configuration names include `POSTGRES_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `APP_BASE_URL`, `APP_CORS_ALLOWED_ORIGINS`, `SPRING_PROFILES_ACTIVE`, `HEALTHCHECK_URL`, and the non-secret HTTP deployment expectation variables listed below.
 
 The test profile uses a separate PostgreSQL `test` schema with `ddl-auto: create`. Database-backed tests must never target a shared or production schema.

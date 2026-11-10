@@ -11,7 +11,7 @@ The main interchange representation is the NIEM Common Model Format (CMF). The c
 
 - Java 25 is required by the root application.
 - Gradle wrapper version is `9.0.0`.
-- Spring Boot is configured as `4.1.1`.
+- Spring Boot is configured as `4.1.2`.
 - PostgreSQL is the runtime database.
 - Spring Data JPA and Hibernate ORM provide persistence.
 - Hibernate Envers provides entity auditing.

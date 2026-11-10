@@ -316,3 +316,45 @@ task submodules(type: Exec) {
   description = "Updates CMF and CMF Tool"
   commandLine "git", "submodule", "update", "--init", "--recursive", "--remote"
 }
+
+def typeEditRequest = providers.gradleProperty('typeEditRequest')
+def typeEditProfile = providers.gradleProperty('typeEditProfile')
+def typeEditConfirm = providers.gradleProperty('typeEditConfirm')
+def typeEditApply = providers.gradleProperty('typeEditApply').map { Boolean.parseBoolean(it) }
+
+tasks.register('typeEdit', JavaExec) {
+  group = 'application'
+  description = 'Runs the explicit internal type-edit administrative harness'
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'gov.niem.tools.api.admin.TypeEditTool'
+  jvmArgs('-Dspring.devtools.restart.enabled=false')
+  doFirst {
+    if (!typeEditRequest.isPresent() || !typeEditProfile.isPresent()
+        || !typeEditConfirm.isPresent()) {
+      throw new GradleException(
+          'Provide -PtypeEditRequest, -PtypeEditProfile, and -PtypeEditConfirm')
+    }
+    args("--request=${typeEditRequest.get()}", "--profile=${typeEditProfile.get()}",
+        "--confirm-target=${typeEditConfirm.get()}")
+    if (typeEditApply.getOrElse(false)) {
+      args('--apply')
+    }
+  }
+}
+
+def typeHistoryRequest = providers.gradleProperty('typeHistoryRequest')
+def typeHistoryProfile = providers.gradleProperty('typeHistoryProfile')
+
+tasks.register('typeHistory', JavaExec) {
+  group = 'application'
+  description = 'Reads persisted Type history through the internal Envers harness'
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'gov.niem.tools.api.admin.TypeHistoryTool'
+  jvmArgs('-Dspring.devtools.restart.enabled=false')
+  doFirst {
+    if (!typeHistoryRequest.isPresent() || !typeHistoryProfile.isPresent()) {
+      throw new GradleException('Provide -PtypeHistoryRequest and -PtypeHistoryProfile')
+    }
+    args("--request=${typeHistoryRequest.get()}", "--profile=${typeHistoryProfile.get()}")
+  }
+}

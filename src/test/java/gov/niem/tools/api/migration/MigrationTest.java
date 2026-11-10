@@ -132,7 +132,7 @@ public class MigrationTest {
         "file", "Subset-4.2-transform-migration-regression-5.2.zip",
         "application/zip", xsdBytes);
     gov.niem.tools.api.validation.Test validation = xmlValidationService.validateXsd(xsdZipFile);
-    assertEquals(2, validation.countErrors(), validation.getResults().stream()
+    assertEquals(0, validation.countErrors(), validation.getResults().stream()
         .filter(result -> result.getStatus()
             == gov.niem.tools.api.validation.TestResult.Status.error)
         .map(result -> result.getEntity() + ":" + result.getMessage())

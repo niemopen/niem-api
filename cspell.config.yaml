@@ -110,6 +110,9 @@ words:
   - rawtypes
   - rdfs
   - reindex
+  - revinfo
+  - revtstmp
+  - revtype
   - RICA
   - scheval
   - semgrep

@@ -34,17 +34,18 @@ out/
 /.nb-gradle/
 
 ### Custom ###
+/context/LOCAL.md
 /db/
 /db/indexes/
 /hold/
-/libs/cmftool/
-/scripts/
-/logs/
+libs/cmftool/
+logs/
+opencode.jsonc
+scripts/
 src/main/resources/secrets*.yaml
 src/main/resources/application-openapi.yaml
 src/test/resources/transform/CrashDriver-5.0/
 src/test/resources/transform/CrashDriver-6.0/
 src/test/resources/validation/ndr/CrashDriver-6.0/
 src/test/resources/validation/xml/multi/Crash Driver IEPD/
-niem-api.xpr
 .env

@@ -4,7 +4,6 @@
 ## Session Bootstrap
 
 - Read `context/README.md` for the architecture and source-of-truth map.
-- Read `context/PLANNING.md` for the current one-year priorities and estimates.
 - Read the root `README.md` for setup, supported functionality, and documented limitations.
 - Inspect `git status --short --branch` before editing and preserve unrelated worktree changes.
 
@@ -18,7 +17,7 @@
 
 ## Commands
 
-Run from the repository root. Use `gradlew.bat` on Windows.
+Run commands from the repository root using the included Gradle wrapper.
 
 - `./gradlew test` runs tests.
 - `./gradlew checkstyleMain checkstyleTest` runs Checkstyle.
@@ -49,12 +48,11 @@ Database-backed tests require the local PostgreSQL environment variables documen
 - Keep CMF version checks aligned with `Config.cmfVersion` and `Config.cmfUri`.
 - Prefer DTOs and explicit validation for future write endpoints; do not bind client input directly to audited JPA entities.
 - Follow the repository's existing Java formatting, semicolon, Javadoc, and Checkstyle conventions. Global OpenCode instructions provide the default style rules.
-- Use Nuxt alias guidance only when working in a Nuxt project; it does not apply to this Java repository.
 
 ## Documentation And Validation
 
 - Update `README.md` for developer setup or stable user-visible behavior.
-- Update `context/PLANNING.md` when priorities, estimates, or durable work breakdown changes.
+- Keep repository context limited to technical facts and implementation history.
 - Regenerate `docs/openapi.json` when public API contracts change and review the generated diff.
 - Add or update fixtures under `src/test/resources/` for model, CMF, XSD, wantlist, validation, and archive behavior.
 - Run the narrowest relevant tests first, then `./gradlew test`, Checkstyle, and `./gradlew build` when practical.

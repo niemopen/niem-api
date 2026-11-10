@@ -39,8 +39,10 @@ words:
   - dists
   - dockerhub
   - Doclet
+  - Dspring
   - ESWATINI
   - EUSTATIUS
+  - factorypath
   - FASO
   - fasterxml
   - fileset
@@ -85,6 +87,9 @@ words:
   - mkdirs
   - mmucc
   - NAVASSA
+  - nbbuild
+  - nbdist
+  - nbproject
   - ndex
   - NDR
   - nillability
@@ -132,6 +137,7 @@ words:
   - webmvc
   - whitespaces
   - wonka
+  - Workstreams
   - worktree
   - Xalan
   - Xdoclint

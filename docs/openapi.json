@@ -348,6 +348,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "default": "rank_qname",
               "enum": [
                 "score_name",
                 "score_qname",
@@ -375,7 +376,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageProperty"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelProperty"
                 }
               }
             },
@@ -506,6 +507,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "default": "rank_qname",
               "enum": [
                 "score_name",
                 "score_qname",
@@ -660,6 +662,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "default": "rank_qname",
               "enum": [
                 "score_name",
                 "score_qname",
@@ -687,7 +690,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageType"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelType"
                 }
               }
             },
@@ -801,6 +804,7 @@
             "required": false,
             "schema": {
               "type": "string",
+              "default": "rank_qname",
               "enum": [
                 "score_name",
                 "score_qname",
@@ -1257,11 +1261,45 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "namespaceRank,ASC",
+                "prefix,ASC",
+                "typeName,ASC",
+                "category,ASC",
+                "value,ASC",
+                "definition,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -1270,7 +1308,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageFacet"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelFacet"
                 }
               }
             },
@@ -1736,11 +1774,43 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "typeName,ASC",
+                "category,ASC",
+                "value,ASC",
+                "definition,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -1749,7 +1819,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageFacet"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelFacet"
                 }
               }
             },
@@ -2058,11 +2128,40 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "name,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -2071,7 +2170,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageProperty"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelProperty"
                 }
               }
             },
@@ -2195,11 +2294,40 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "name,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           },
           {
@@ -2392,11 +2520,40 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "name,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -2405,7 +2562,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageType"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelType"
                 }
               }
             },
@@ -2529,11 +2686,40 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "name,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           },
           {
@@ -2717,11 +2903,42 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "namespaceRank,ASC",
+                "prefix,ASC",
+                "name,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -2730,7 +2947,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageProperty"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelProperty"
                 }
               }
             },
@@ -3084,11 +3301,42 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "category,ASC",
+                "value,ASC",
+                "definition,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -3097,7 +3345,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageFacet"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelFacet"
                 }
               }
             },
@@ -3746,11 +3994,42 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "namespaceRank,ASC",
+                "prefix,ASC",
+                "name,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -3759,7 +4038,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageType"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelType"
                 }
               }
             },
@@ -4342,11 +4621,42 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "category,ASC",
+                "value,ASC",
+                "definition,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -4355,7 +4665,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageFacet"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelFacet"
                 }
               }
             },
@@ -4463,11 +4773,42 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "category,ASC",
+                "value,ASC",
+                "definition,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           },
           {
@@ -5333,11 +5674,42 @@
             }
           },
           {
+            "description": "Zero-based page index (0..N)",
             "in": "query",
-            "name": "pageable",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/org.springdoc.core.converters.models.Pageable"
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "The size of the page to be returned",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": [
+                "namespaceRank,ASC",
+                "prefix,ASC",
+                "name,ASC"
+              ],
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -5346,7 +5718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/org.springframework.data.domain.PageProperty"
+                  "$ref": "#/components/schemas/org.springframework.data.web.PagedModelProperty"
                 }
               }
             },
@@ -6856,32 +7228,6 @@
           }
         }
       },
-      "PageableObject": {
-        "type": "object",
-        "properties": {
-          "offset": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageNumber": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "paged": {
-            "type": "boolean"
-          },
-          "sort": {
-            "$ref": "#/components/schemas/SortObject"
-          },
-          "unpaged": {
-            "type": "boolean"
-          }
-        }
-      },
       "Property": {
         "type": "object",
         "description": "A property represents a concept, idea, or thing.",
@@ -7033,20 +7379,6 @@
               "type": "string"
             },
             "description": "Gets the version in which this namespace belongs."
-          }
-        }
-      },
-      "SortObject": {
-        "type": "object",
-        "properties": {
-          "empty": {
-            "type": "boolean"
-          },
-          "sorted": {
-            "type": "boolean"
-          },
-          "unsorted": {
-            "type": "boolean"
           }
         }
       },
@@ -7919,28 +8251,28 @@
           }
         }
       },
-      "org.springdoc.core.converters.models.Pageable": {
+      "org.springframework.data.web.PagedModel.PageMetadata": {
         "type": "object",
         "properties": {
-          "page": {
+          "number": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "size": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 1
+            "format": "int64"
           },
-          "sort": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
-      "org.springframework.data.domain.PageFacet": {
+      "org.springframework.data.web.PagedModelFacet": {
         "type": "object",
         "properties": {
           "content": {
@@ -7949,44 +8281,12 @@
               "$ref": "#/components/schemas/Facet"
             }
           },
-          "empty": {
-            "type": "boolean"
-          },
-          "first": {
-            "type": "boolean"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "number": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "numberOfElements": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageable": {
-            "$ref": "#/components/schemas/PageableObject"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sort": {
-            "$ref": "#/components/schemas/SortObject"
-          },
-          "totalElements": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "totalPages": {
-            "type": "integer",
-            "format": "int32"
+          "page": {
+            "$ref": "#/components/schemas/org.springframework.data.web.PagedModel.PageMetadata"
           }
         }
       },
-      "org.springframework.data.domain.PageProperty": {
+      "org.springframework.data.web.PagedModelProperty": {
         "type": "object",
         "properties": {
           "content": {
@@ -7995,44 +8295,12 @@
               "$ref": "#/components/schemas/Property"
             }
           },
-          "empty": {
-            "type": "boolean"
-          },
-          "first": {
-            "type": "boolean"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "number": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "numberOfElements": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageable": {
-            "$ref": "#/components/schemas/PageableObject"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sort": {
-            "$ref": "#/components/schemas/SortObject"
-          },
-          "totalElements": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "totalPages": {
-            "type": "integer",
-            "format": "int32"
+          "page": {
+            "$ref": "#/components/schemas/org.springframework.data.web.PagedModel.PageMetadata"
           }
         }
       },
-      "org.springframework.data.domain.PageType": {
+      "org.springframework.data.web.PagedModelType": {
         "type": "object",
         "properties": {
           "content": {
@@ -8041,40 +8309,8 @@
               "$ref": "#/components/schemas/Type"
             }
           },
-          "empty": {
-            "type": "boolean"
-          },
-          "first": {
-            "type": "boolean"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "number": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "numberOfElements": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageable": {
-            "$ref": "#/components/schemas/PageableObject"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sort": {
-            "$ref": "#/components/schemas/SortObject"
-          },
-          "totalElements": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "totalPages": {
-            "type": "integer",
-            "format": "int32"
+          "page": {
+            "$ref": "#/components/schemas/org.springframework.data.web.PagedModel.PageMetadata"
           }
         }
       }

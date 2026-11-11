@@ -83,6 +83,27 @@ public class Facet extends BaseNamespaceEntity<Facet>
   @Formula("(SELECT namespace.version_id FROM namespace INNER JOIN type on namespace.id = type.namespace_id WHERE type.id = type_id)")
   private Long versionId;
 
+  @JsonIgnore
+  @NotAudited
+  @Formula("(SELECT CASE "
+      + "WHEN namespace.category = 'core' THEN 1 "
+      + "WHEN namespace.category = 'core_supplement' THEN 1 "
+      + "WHEN namespace.category = 'domain' THEN 2 "
+      + "WHEN namespace.category = 'domain_update' THEN 2 "
+      + "WHEN namespace.category = 'code' THEN 3 "
+      + "WHEN namespace.category = 'adapter' THEN 4 "
+      + "WHEN namespace.category = 'extension' THEN 5 "
+      + "WHEN namespace.category = 'exchange' THEN 5 "
+      + "ELSE 99 END "
+      + "FROM namespace INNER JOIN type on namespace.id = type.namespace_id "
+      + "WHERE type.id = type_id)")
+  private int namespaceRank;
+
+  @JsonIgnore
+  @NotAudited
+  @Formula("(SELECT type.name FROM type WHERE type.id = type_id)")
+  private String typeName;
+
   /**
    * Kinds of facet categories, such as enumeration, pattern, and length.
    */

@@ -77,6 +77,7 @@ The following are actual JUnit test classes. `EntityTest`, `TestData`, and `Test
 | `gov.niem.tools.api.core.cache.ReadOnlyEtagHeaderFilterTest` | Checks ETag generation, conditional GET responses, and exclusion of maintenance and write requests. |
 | `gov.niem.tools.api.core.config.ApiRouteTest` | Checks entity and relationship routes use configured local, staging, and production base URLs. |
 | `gov.niem.tools.api.core.config.CorsConfigTest` | Checks configured origins and exposure of pagination, download, and cache headers. |
+| `gov.niem.tools.api.core.PaginationContractTest` | Checks the stable `PagedModel` JSON envelope, search `rank_qname` defaults, and browse/facet/type-usage default sort annotations. |
 | `gov.niem.tools.api.db.steward.StewardTest` | Covers steward service operations, slug generation, short-name lookup, serialization, and controller listing. Cascading-delete coverage remains open. |
 | `gov.niem.tools.api.db.model.ModelTest` | Covers model add, duplicate handling, edit, find, short-name lookup, label, and serialization. Delete coverage is disabled. |
 | `gov.niem.tools.api.db.version.VersionTest` | Covers version add, duplicate handling, edit, find, list, label, and serialization. Delete coverage is disabled. |

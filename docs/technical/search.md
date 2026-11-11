@@ -37,11 +37,11 @@ Property search supports NIEM version, token, substring, prefix, type, abstract/
 | isAbstract | Return abstract or concrete properties. |
 | isElement | Return elements or attributes. |
 
-Search is limited to 100 results, defaults to the current NIEM version, returns `204 No Content` for no hits, emits `X-Total-Count`, and provides page-navigation headers.
+Search is limited to 100 results, defaults to the current NIEM version and `rank_qname` ordering, returns `204 No Content` for no hits, emits `X-Total-Count`, and provides page-navigation headers. JSON search responses use the stable `PagedModel` envelope; CMF search responses retain their CMF body and use the same ordering and pagination headers.
 
 ## Current Limitations
 
 - Steward and model search filters are accepted in some service signatures but are not wired into the controller and query path.
 - HTTP response, CMF output, index-update, and staging/production comparison coverage remains incomplete.
 - Index rebuild setup must not run automatically against production.
-- Stable pagination and response-shape work remains a separate compatibility concern.
+- Clients should send an explicit `sortOrder` when they need an ordering other than `rank_qname`.

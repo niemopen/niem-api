@@ -406,6 +406,7 @@ public class SearchService {
     if (order == null) {
       // Default sort
       return scope.sort()
+          .field("namespace.rank").then()
           .field("namespace.prefix").then()
           .field("name_sort").toSort();
     }
@@ -458,6 +459,7 @@ public class SearchService {
     if (order == null) {
       // Default sort
       return scope.sort()
+          .field("namespace.rank").then()
           .field("namespace.prefix").then()
           .field("name_sort").toSort();
     }

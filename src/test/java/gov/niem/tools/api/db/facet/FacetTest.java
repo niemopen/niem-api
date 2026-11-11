@@ -14,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -91,6 +94,22 @@ public class FacetTest extends EntityTest<Facet> {
     this.add(emCode1);
     this.add(emCode3);
     this.add(emCode4);
+  }
+
+  /**
+   * Verifies that the version facet default sort fields resolve through JPA.
+   */
+  @Test
+  public void databasePageSortTest() throws Exception {
+    this.loadObjects();
+    Page<Facet> results = service().findByVersion(
+        ncCode1.getStewardKey(),
+        ncCode1.getModelKey(),
+        ncCode1.getVersionNumber(),
+        PageRequest.of(0, 100, Sort.by(
+            "namespaceRank", "prefix", "typeName", "category", "value", "definition")));
+
+    assertEquals(5, results.getTotalElements());
   }
 
   @Override

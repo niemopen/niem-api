@@ -12,10 +12,12 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -76,13 +78,15 @@ public class PropertyController {
   @GetMapping("/properties")
   @ResponseStatus(code = HttpStatus.OK)
   @ApiResponse(responseCode = "422", description = "Unprocessable Entity", content = @Content)
-  public Page<Property> getVersionProperties(
+  public PagedModel<Property> getVersionProperties(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
-      @PageableDefault(sort = {"prefix", "name"}) Pageable pageable)
+      @ParameterObject
+      @PageableDefault(sort = {"namespaceRank", "prefix", "name"}) Pageable pageable)
       throws Exception {
-    return hub.properties.findByVersion(stewardKey, modelKey, versionNumber, pageable);
+    return new PagedModel<>(hub.properties.findByVersion(
+        stewardKey, modelKey, versionNumber, pageable));
   }
 
   /**
@@ -92,14 +96,16 @@ public class PropertyController {
   @GetMapping("/namespaces/{prefix}/properties")
   @ResponseStatus(code = HttpStatus.OK)
   @ApiResponse(responseCode = "422", description = "Unprocessable Entity", content = @Content)
-  public Page<Property> getNamespaceProperties(
+  public PagedModel<Property> getNamespaceProperties(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String prefix,
-      @PageableDefault(sort = {"prefix", "name"}) Pageable pageable)
+      @ParameterObject
+      @PageableDefault(sort = {"name"}) Pageable pageable)
       throws Exception {
-    return hub.properties.findByNamespace(stewardKey, modelKey, versionNumber, prefix, pageable);
+    return new PagedModel<>(hub.properties.findByNamespace(
+        stewardKey, modelKey, versionNumber, prefix, pageable));
   }
 
   /**
@@ -131,7 +137,8 @@ public class PropertyController {
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String prefix,
-      @PageableDefault(sort = {"namespace.prefix", "name"}) Pageable pageable,
+      @ParameterObject
+      @PageableDefault(sort = {"name"}) Pageable pageable,
       @RequestParam(required = false, defaultValue = "json") AppMediaType mediaType)
       throws Exception {
     Page<Property> properties = hub.properties.findByNamespace(stewardKey,

@@ -9,10 +9,12 @@ import gov.niem.tools.api.db.facet.Facet.Category;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,52 +54,60 @@ public class FacetController {
    * Gets all facets from the version with the given criteria.
    */
   @GetMapping("/facets")
-  public Page<Facet> getVersionFacets(
+  public PagedModel<Facet> getVersionFacets(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
-      @PageableDefault(sort = {"typeName", "typePrefix", "category", "value"}, size = 100)
-          Pageable pageable) {
-    return hub.facets.findByVersion(stewardKey, modelKey, versionNumber, pageable);
+      @PageableDefault(sort = {"namespaceRank", "prefix", "typeName", "category", "value",
+          "definition"}, size = 100)
+      @ParameterObject Pageable pageable) {
+    return new PagedModel<>(hub.facets.findByVersion(
+        stewardKey, modelKey, versionNumber, pageable));
   }
 
   /**
    * Gets all facets from the namespace with the given criteria.
    */
   @GetMapping("/namespaces/{prefix}/facets")
-  public Page<Facet> getNamespaceFacets(
+  public PagedModel<Facet> getNamespaceFacets(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String prefix,
-      @PageableDefault(sort = {"typeName", "category", "value"}, size = 100) Pageable pageable) {
-    return hub.facets.findByNamespace(stewardKey, modelKey, versionNumber, prefix, pageable);
+      @PageableDefault(sort = {"typeName", "category", "value", "definition"}, size = 100)
+      @ParameterObject Pageable pageable) {
+    return new PagedModel<>(hub.facets.findByNamespace(
+        stewardKey, modelKey, versionNumber, prefix, pageable));
   }
 
   /**
    * Gets all facets from the type with the given criteria.
    */
   @GetMapping("/types/{qname}/facets")
-  public Page<Facet> getTypeFacets(
+  public PagedModel<Facet> getTypeFacets(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String qname,
-      @PageableDefault(sort = {"category", "value"}, size = 100) Pageable pageable) {
-    return hub.facets.findByType(stewardKey, modelKey, versionNumber, qname, pageable);
+      @PageableDefault(sort = {"category", "value", "definition"}, size = 100)
+      @ParameterObject Pageable pageable) {
+    return new PagedModel<>(hub.facets.findByType(
+        stewardKey, modelKey, versionNumber, qname, pageable));
   }
 
   /**
    * Gets all facets from the type of the property with the given criteria.
    */
   @GetMapping("/properties/{qname}/facets")
-  public Page<Facet> getPropertyFacets(
+  public PagedModel<Facet> getPropertyFacets(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String qname,
-      @PageableDefault(sort = {"category", "value"}, size = 100) Pageable pageable) {
-    return hub.facets.findByProperty(stewardKey, modelKey, versionNumber, qname, pageable);
+      @PageableDefault(sort = {"category", "value", "definition"}, size = 100)
+      @ParameterObject Pageable pageable) {
+    return new PagedModel<>(hub.facets.findByProperty(
+        stewardKey, modelKey, versionNumber, qname, pageable));
   }
 
   /**
@@ -109,7 +119,8 @@ public class FacetController {
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String qname,
-      @PageableDefault(sort = {"category", "value"}) Pageable pageable,
+      @ParameterObject
+      @PageableDefault(sort = {"category", "value", "definition"}) Pageable pageable,
       @RequestParam(required = false, defaultValue = "json") AppMediaType mediaType)
       throws Exception {
 

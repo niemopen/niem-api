@@ -11,10 +11,12 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -75,13 +77,15 @@ public class TypeController {
   @GetMapping("/types")
   @ResponseStatus(code = HttpStatus.OK)
   @ApiResponse(responseCode = "422", description = "Unprocessable Entity", content = @Content)
-  public Page<Type> getVersionTypes(
+  public PagedModel<Type> getVersionTypes(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
-      @PageableDefault(sort = {"namespace.prefix", "name"}) Pageable pageable)
+      @ParameterObject
+      @PageableDefault(sort = {"namespaceRank", "prefix", "name"}) Pageable pageable)
       throws Exception {
-    return hub.types.findByVersion(stewardKey, modelKey, versionNumber, pageable);
+    return new PagedModel<>(hub.types.findByVersion(
+        stewardKey, modelKey, versionNumber, pageable));
   }
 
   /**
@@ -90,14 +94,16 @@ public class TypeController {
   @GetMapping("/namespaces/{prefix}/types")
   @ResponseStatus(code = HttpStatus.OK)
   @ApiResponse(responseCode = "422", description = "Unprocessable Entity", content = @Content)
-  public Page<Type> getNamespaceTypes(
+  public PagedModel<Type> getNamespaceTypes(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String prefix,
-      @PageableDefault(sort = {"namespace.prefix", "name"}) Pageable pageable)
+      @ParameterObject
+      @PageableDefault(sort = {"name"}) Pageable pageable)
       throws Exception {
-    return hub.types.findByNamespace(stewardKey, modelKey, versionNumber, prefix, pageable);
+    return new PagedModel<>(hub.types.findByNamespace(
+        stewardKey, modelKey, versionNumber, prefix, pageable));
   }
 
   /**
@@ -129,7 +135,8 @@ public class TypeController {
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String prefix,
-      @PageableDefault(sort = {"namespace.categorySortOrder", "prefix", "name"}) Pageable pageable,
+      @ParameterObject
+      @PageableDefault(sort = {"name"}) Pageable pageable,
       @RequestParam(required = false, defaultValue = "json") AppMediaType mediaType)
       throws Exception {
     Page<Type> types = hub.types.findByNamespace(stewardKey, modelKey, versionNumber,
@@ -310,14 +317,16 @@ public class TypeController {
    */
   @GetMapping("/types/{qname}/usages")
   @ResponseStatus(code = HttpStatus.OK)
-  public Page<Property> getTypeUsages(
+  public PagedModel<Property> getTypeUsages(
       @PathVariable String stewardKey,
       @PathVariable String modelKey,
       @PathVariable String versionNumber,
       @PathVariable String qname,
-      @PageableDefault(sort = {"namespaceRank", "namespacePrefix", "name"}) Pageable pageable)
+      @ParameterObject
+      @PageableDefault(sort = {"namespaceRank", "prefix", "name"}) Pageable pageable)
       throws Exception {
-    return hub.types.findUsages(stewardKey, modelKey, versionNumber, qname, pageable);
+    return new PagedModel<>(hub.types.findUsages(
+        stewardKey, modelKey, versionNumber, qname, pageable));
   }
 
   // /**

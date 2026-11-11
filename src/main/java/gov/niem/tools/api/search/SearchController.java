@@ -17,10 +17,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.log4j.Log4j2;
 import org.hibernate.search.engine.search.query.SearchResult;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -85,7 +85,7 @@ public class SearchController {
   @ResponseStatus(code = HttpStatus.OK)
   @ApiResponse(responseCode = "204", description = "No Content", content = @Content)
   @ApiResponse(responseCode = "400", description = "Bad Request", content = @Content)
-  public Page<Property> getPropertySearch(
+  public PagedModel<Property> getPropertySearch(
       HttpServletRequest request,
       HttpServletResponse response,
       @RequestParam(required = false) String niemVersionNumber,
@@ -98,7 +98,8 @@ public class SearchController {
       @RequestParam(required = false) Boolean isAbstract,
       @RequestParam(required = false) Boolean isElement,
       @RequestParam(required = false) Namespace.Category[] namespaceCategory,
-      @RequestParam(required = false) SearchService.SortOrder sortOrder,
+      @RequestParam(required = false, defaultValue = "rank_qname")
+          SearchService.SortOrder sortOrder,
       @RequestParam(required = false, defaultValue = "0") int page) {
 
     String[] steward = null;
@@ -128,7 +129,7 @@ public class SearchController {
 
     Pageable pageable = PageRequest.of(page, LIMIT);
     long total = result.total().hitCount();
-    return new PageImpl<Property>(result.hits(), pageable, total);
+    return new PagedModel<>(new PageImpl<>(result.hits(), pageable, total));
 
   }
 
@@ -179,7 +180,8 @@ public class SearchController {
       @RequestParam(required = false) Boolean isAbstract,
       @RequestParam(required = false) Boolean isElement,
       @RequestParam(required = false) Namespace.Category[] namespaceCategory,
-      @RequestParam(required = false) SearchService.SortOrder sortOrder,
+      @RequestParam(required = false, defaultValue = "rank_qname")
+          SearchService.SortOrder sortOrder,
       @RequestParam(required = false, defaultValue = "0") Integer page,
       @RequestParam(required = false, defaultValue = "json") AppMediaType mediaType
   ) throws Exception {
@@ -242,7 +244,7 @@ public class SearchController {
   @ResponseStatus(code = HttpStatus.OK)
   @ApiResponse(responseCode = "204", description = "No Content", content = @Content)
   @ApiResponse(responseCode = "400", description = "Bad Request", content = @Content)
-  public Page<Type> getTypeSearch(
+  public PagedModel<Type> getTypeSearch(
       HttpServletRequest request,
       HttpServletResponse response,
       @RequestParam(required = false) String niemVersionNumber,
@@ -251,7 +253,8 @@ public class SearchController {
       @RequestParam(required = false) String[] prefix,
       @RequestParam(required = false) Type.Category category,
       @RequestParam(required = false) Namespace.Category[] namespaceCategory,
-      @RequestParam(required = false) SearchService.SortOrder sortOrder,
+       @RequestParam(required = false, defaultValue = "rank_qname")
+           SearchService.SortOrder sortOrder,
       @RequestParam(required = false, defaultValue = "0") int page) {
 
     SearchResult<Type> result = searchService.searchType(
@@ -274,7 +277,7 @@ public class SearchController {
 
     Pageable pageable = PageRequest.of(page, LIMIT);
     long total = result.total().hitCount();
-    return new PageImpl<Type>(result.hits(), pageable, total);
+    return new PagedModel<>(new PageImpl<>(result.hits(), pageable, total));
 
   }
 
@@ -310,7 +313,8 @@ public class SearchController {
       @RequestParam(required = false) String[] prefix,
       @RequestParam(required = false) Type.Category category,
       @RequestParam(required = false) Namespace.Category[] namespaceCategory,
-      @RequestParam(required = false) SearchService.SortOrder sortOrder,
+       @RequestParam(required = false, defaultValue = "rank_qname")
+           SearchService.SortOrder sortOrder,
       @RequestParam(required = false, defaultValue = "0") Integer page,
       @RequestParam(required = false, defaultValue = "json") AppMediaType mediaType
   ) throws Exception {

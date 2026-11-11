@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.web.PagedModel;
 
 /**
  * Verifies lifecycle and modification metadata derivation.
@@ -45,5 +48,19 @@ public class CacheMetadataTest {
         LocalDateTime.of(2026, 10, 2, 12, 0).toInstant(ZoneOffset.UTC),
         CacheMetadata.lastModifiedOf(List.of(older, newer)));
     assertNull(CacheMetadata.lastModifiedOf("not a model response"));
+  }
+
+  @Test
+  public void handlesPagedModelResponses() {
+    Version version = new Version();
+    version.setLastModifiedDate(LocalDateTime.of(2026, 10, 3, 12, 0));
+
+    PagedModel<Version> page = new PagedModel<>(
+        new PageImpl<>(List.of(version), PageRequest.of(0, 1), 1));
+
+    assertEquals(CacheContext.DRAFT, CacheMetadata.contextOf(page));
+    assertEquals(
+        LocalDateTime.of(2026, 10, 3, 12, 0).toInstant(ZoneOffset.UTC),
+        CacheMetadata.lastModifiedOf(page));
   }
 }

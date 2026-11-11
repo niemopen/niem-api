@@ -33,6 +33,14 @@ The checked-in `docs/openapi.json` and the generated SpringDoc description are t
 
 Property search supports NIEM version, token, substring, prefix, type, abstract/element, namespace category, sort order, and page filters. Type search supports NIEM version, token, substring, prefix, category, namespace category, sort order, and page filters. Search is limited to 100 results, returns `204 No Content` when there are no hits, and emits `X-Total-Count` plus page-navigation headers. Steward and model search filters remain incomplete.
 
+## Pagination
+
+Paginated JSON responses use Spring Data's stable `PagedModel` shape with `content` and a `page` object containing `size`, `totalElements`, `totalPages`, and zero-based `number`. Responses do not expose the internal `PageImpl` fields such as `pageable`, `offset`, or `unpaged`.
+
+The `page`, `size`, and repeated `sort` query parameters remain supported. Default sort orders are explicit in the generated OpenAPI contract. Search defaults to `rank_qname`; version-wide properties and types sort by namespace rank, prefix, and name; namespace-scoped properties and types sort by name; facets and type usages use their documented namespace, type, category, value, definition, or property-name ordering. Explicit request sort values override browse defaults.
+
+CMF endpoints that internally page results preserve their CMF response format and pagination headers while using the same deterministic default ordering.
+
 ## Transform, Migration, QA, And Validation
 
 - `POST /transforms/models` accepts XSD or CMF multipart input and returns CMF, XSD, RDF/Turtle, or JSON Schema output.

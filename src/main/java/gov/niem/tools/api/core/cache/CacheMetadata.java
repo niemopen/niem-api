@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.ResponseEntity;
 
@@ -70,6 +71,10 @@ public final class CacheMetadata {
       collectContexts(page.getContent(), contexts);
       return;
     }
+    if (value instanceof PagedModel<?> page) {
+      collectContexts(page.getContent(), contexts);
+      return;
+    }
     if (value instanceof Iterable<?> iterable) {
       for (Object item : iterable) {
         collectContexts(item, contexts);
@@ -114,6 +119,9 @@ public final class CacheMetadata {
       return newestModification(entity.getBody());
     }
     if (value instanceof Page<?> page) {
+      return newestModification(page.getContent());
+    }
+    if (value instanceof PagedModel<?> page) {
       return newestModification(page.getContent());
     }
     if (value instanceof Iterable<?> iterable) {

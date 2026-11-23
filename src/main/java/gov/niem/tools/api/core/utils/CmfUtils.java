@@ -18,6 +18,8 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -26,6 +28,11 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Log4j2
 public class CmfUtils {
+
+  private static final String CMF_PARSE_FAILURE = "CMF file could not be parsed";
+  private static final int MAX_DIAGNOSTICS = 10;
+  private static final int MAX_DIAGNOSTIC_LENGTH = 500;
+  private static final int MAX_ERROR_LENGTH = 4_000;
 
   /**
    * Checks that the given file contains the URI for the currently-supported
@@ -41,25 +48,27 @@ public class CmfUtils {
     Path tmpCmfPath = FileUtils.saveFile(multipartFile);
     try {
       final Model[] cmfArray = {null};  // Wrapped so it can be assigned from captureLog below
+      final RuntimeException[] readerException = {null};
       String logString = AppUtils.captureLog(() -> {
-        cmfArray[0] = modelXmlReader.readFiles(tmpCmfPath.toFile());
+        try {
+          cmfArray[0] = modelXmlReader.readFiles(tmpCmfPath.toFile());
+        }
+        catch (RuntimeException exception) {
+          readerException[0] = exception;
+        }
       });
 
       Model cmf = cmfArray[0];
 
       // Throw exception with error messages if CMF did not load
-      if (cmf == null) {
+      if (cmf == null || readerException[0] != null) {
         log.debug("Load failed: Could not parse CMF");
         log.debug(logString);
-
-        String[] errorMessages = logString.split("\n");
-        String finalErrorMessage = "";
-
-        for (String errorMessage : errorMessages) {
-          finalErrorMessage += "Line " + errorMessage.split(".cmf.xml:")[1].trim() + ". ";
+        if (readerException[0] != null) {
+          log.debug("CMF reader failed", readerException[0]);
         }
 
-        throw new BadRequestException(finalErrorMessage);
+        throw new BadRequestException(formatParseFailure(logString));
       }
 
       return cmf;
@@ -68,6 +77,53 @@ public class CmfUtils {
       FileUtils.deleteTempFileQuietly(tmpCmfPath);
     }
 
+  }
+
+  /**
+   * Converts CMF-tool diagnostics into a bounded client-facing parse error.
+   *
+   * <p>Some versions include a filename marker while others emit only a generic diagnostic,
+   * so parsing must not assume every line contains a delimiter.
+   *
+   * @param diagnostics captured CMF-tool output
+   * @return bounded parse failure message
+   */
+  static String formatParseFailure(String diagnostics) {
+    List<String> messages = new ArrayList<>();
+    if (diagnostics != null) {
+      for (String line : diagnostics.split("\\R")) {
+        String message = extractDiagnostic(line);
+        if (!message.isBlank() && !messages.contains(message)) {
+          messages.add(message);
+        }
+        if (messages.size() == MAX_DIAGNOSTICS) {
+          break;
+        }
+      }
+    }
+
+    if (messages.isEmpty()) {
+      return CMF_PARSE_FAILURE;
+    }
+
+    String result = CMF_PARSE_FAILURE + ": " + String.join("; ", messages);
+    return result.length() > MAX_ERROR_LENGTH
+        ? result.substring(0, MAX_ERROR_LENGTH) : result;
+  }
+
+  /**
+   * Extracts a useful diagnostic from one potentially version-dependent output line.
+   */
+  private static String extractDiagnostic(String line) {
+    String message = line == null ? "" : line.trim();
+    int filenameMarker = message.indexOf(".cmf.xml:");
+    if (filenameMarker >= 0) {
+      message = message.substring(filenameMarker + ".cmf.xml:".length()).trim();
+    }
+    if (message.length() > MAX_DIAGNOSTIC_LENGTH) {
+      message = message.substring(0, MAX_DIAGNOSTIC_LENGTH);
+    }
+    return message;
   }
 
   /**

@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import javax.xml.transform.Source;
@@ -28,6 +29,10 @@ import org.xml.sax.SAXException;
  */
 @Service
 public class NiemValidationService {
+
+  private static final String MESSAGE_CATALOG_TEST_ID = "validate-message-catalog";
+  private static final String MESSAGE_CATALOG_DESCRIPTION =
+      "Validate a MPD or IEPD catalog against the NIEM message catalog schema";
 
   @Autowired
   XmlValidationService xmlValidationService;
@@ -57,10 +62,17 @@ public class NiemValidationService {
       File[] xsdFileArray = xsdFiles.toArray(File[]::new);
 
       // Check for required IEPD catalog
-      File messageCatalogFile = this.findMessageCatalog(files);
+      MessageCatalogSelection catalogSelection = selectMessageCatalog(files);
 
       // Validate message catalog
-      this.testMessageCatalogValidation(tests, messageCatalogFile);
+      if (catalogSelection.error() == null) {
+        this.testMessageCatalogValidation(tests, catalogSelection.file());
+      }
+      else {
+        this.failTest(tests, MESSAGE_CATALOG_TEST_ID, MESSAGE_CATALOG_DESCRIPTION,
+            Status.error, catalogSelection.error(),
+            "Provide exactly one recognized message catalog for the submitted artifact.");
+      }
 
       // TODO: [TEST] Validate sample instances and XSD in one step if present
 
@@ -106,8 +118,8 @@ public class NiemValidationService {
   public Test validateMessageCatalog(File xmlFile)
       throws SAXException, IOException, URISyntaxException {
     Version version = this.getVersionFromMessageCatalog(xmlFile);
-    String testId = "validate-message-catalog";
-    String description = "Validate a MPD or IEPD catalog against the NIEM message catalog schema";
+    String testId = MESSAGE_CATALOG_TEST_ID;
+    String description = MESSAGE_CATALOG_DESCRIPTION;
     if (version == null) {
       String message = "No message catalog with a recognized name found";
       String comments = "Recognized message catalog names are mpd-catalog.xml (for version 3.0 of the IEPD specification) or iepd-catalog.xml (for version 5.0 of the IEPD specification)";
@@ -290,41 +302,51 @@ public class NiemValidationService {
   }
 
   /**
-   * Finds the message catalog file in the given list of files.
+   * Selects one recognized message catalog without silently resolving ambiguity.
+   *
+   * @param files files extracted from the submitted artifact
+   * @return selected catalog or a validation error describing an ambiguous selection
    */
-  private File findMessageCatalog(List<File> files) {
-    // Try MPD Specification 3.0
-    File file = this.findFilename(files, "mpd-catalog.xml");
-    if (file != null) {
-      return file;
+  static MessageCatalogSelection selectMessageCatalog(List<File> files) {
+    List<File> mpdCatalogs = findFilenameList(files, "mpd-catalog.xml");
+    List<File> iepdCatalogs = findFilenameList(files, "iepd-catalog.xml");
+
+    if (mpdCatalogs.size() > 1) {
+      return new MessageCatalogSelection(null,
+          "Multiple mpd-catalog.xml files were found");
     }
-
-    // Try IEPD Specification 5.0
-    file = this.findFilename(files, "iepd-catalog.xml");
-    if (file != null) {
-      return file;
+    if (iepdCatalogs.size() > 1) {
+      return new MessageCatalogSelection(null,
+          "Multiple iepd-catalog.xml files were found");
     }
-
-    // Not found
-    return null;
-  }
-
-  /**
-   * Finds a file in the given list of files with the given filename.
-   */
-  private File findFilename(List<File> files, String filename) {
-    return files
-        .stream()
-        .filter(f -> f.getName().equals(filename))
-        .findAny()
-        .orElse(null);
+    if (!mpdCatalogs.isEmpty() && !iepdCatalogs.isEmpty()) {
+      return new MessageCatalogSelection(null,
+          "Both mpd-catalog.xml and iepd-catalog.xml were found");
+    }
+    if (!mpdCatalogs.isEmpty()) {
+      return new MessageCatalogSelection(mpdCatalogs.get(0), null);
+    }
+    if (!iepdCatalogs.isEmpty()) {
+      return new MessageCatalogSelection(iepdCatalogs.get(0), null);
+    }
+    return new MessageCatalogSelection(null, null);
   }
 
   /**
    * Finds all files in the given list of files with the given filename.
    */
-  private List<File> findFilenameList(List<File> files, String filename) {
-    return files.stream().filter(f -> f.getName().equals(filename)).toList();
+  private static List<File> findFilenameList(List<File> files, String filename) {
+    return files.stream()
+        .filter(File::isFile)
+        .filter(file -> file.getName().equals(filename))
+        .sorted(Comparator.comparing(file -> file.toPath().toAbsolutePath().normalize().toString()))
+        .toList();
+  }
+
+  /**
+   * Captures the result of message-catalog selection.
+   */
+  record MessageCatalogSelection(File file, String error) {
   }
 
 

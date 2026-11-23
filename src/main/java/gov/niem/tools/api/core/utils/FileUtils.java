@@ -27,12 +27,39 @@ public class FileUtils {
    * Gets the filename with extension.
    */
   public static String getFilename(MultipartFile multipartFile) {
-    String filename = multipartFile.getOriginalFilename();
+    return sanitizeFilename(multipartFile.getOriginalFilename());
+  }
+
+  /**
+   * Reduces an untrusted filename to a safe, non-empty basename.
+   *
+   * <p>Multipart filenames may contain client-side paths, traversal components, or control
+   * characters. Callers can use the result for temporary storage and response headers without
+   * allowing the supplied name to select a different directory or inject header content.
+   *
+   * @param filename untrusted filename
+   * @return safe filename, or {@code file} when no usable name was supplied
+   */
+  public static String sanitizeFilename(String filename) {
     if (filename == null) {
       filename = "file";
     }
-    filename.replace("..", "").replace("/", "").replace("\\", "");
-    return filename;
+
+    // Normalize both separator styles because uploads can originate from another operating
+    // system than the API host.
+    String basename = FilenameUtils.getName(filename.replace('\\', '/'));
+    if (basename.isBlank() || basename.equals(".") || basename.equals("..")) {
+      return "file";
+    }
+
+    StringBuilder safeFilename = new StringBuilder(basename.length());
+    for (int index = 0; index < basename.length(); index++) {
+      char character = basename.charAt(index);
+      safeFilename.append(Character.isISOControl(character) ? '_' : character);
+    }
+
+    String result = safeFilename.toString().trim();
+    return result.isEmpty() ? "file" : result;
   }
 
   /**
@@ -259,9 +286,12 @@ public class FileUtils {
    * Saves a multipart file to the given path.
    */
   public static Path saveFile(MultipartFile multipartFile, Path dir) throws Exception {
-    String pathString = dir.toString() + "/" + multipartFile.getOriginalFilename();
-    String pathStringNormalized = FileUtils.normalize(pathString);
-    Path path = path(pathStringNormalized);
+    Path directory = dir.toAbsolutePath().normalize();
+    Path path = directory.resolve(getFilename(multipartFile)).normalize();
+    if (!path.startsWith(directory)) {
+      throw new IOException("Uploaded filename resolves outside the destination directory");
+    }
+
     multipartFile.transferTo(path);
     return path;
   }

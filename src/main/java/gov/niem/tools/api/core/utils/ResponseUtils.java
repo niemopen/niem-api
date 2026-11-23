@@ -1,5 +1,7 @@
 package gov.niem.tools.api.core.utils;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +19,7 @@ public class ResponseUtils {
       .ok()
       .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Disposition")
       .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
-      .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + filename)
+      .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition(filename))
       .header(HttpHeaders.EXPIRES, "0")
       .header(HttpHeaders.PRAGMA, "no-cache")
       .body(bytes);
@@ -34,10 +36,23 @@ public class ResponseUtils {
       .contentType(mediaType)
       .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Disposition")
       .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
-      .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + filename)
+      .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition(filename))
       .header(HttpHeaders.EXPIRES, "0")
       .header(HttpHeaders.PRAGMA, "no-cache")
       .body(bytes);
+  }
+
+  /**
+   * Builds a standards-compliant attachment header from an untrusted filename.
+   *
+   * @param filename requested download filename
+   * @return encoded attachment content-disposition value
+   */
+  private static String contentDisposition(String filename) {
+    return ContentDisposition.attachment()
+        .filename(FileUtils.sanitizeFilename(filename), StandardCharsets.UTF_8)
+        .build()
+        .toString();
   }
 
   /**

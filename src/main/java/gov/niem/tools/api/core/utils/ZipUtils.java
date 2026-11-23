@@ -4,14 +4,24 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.exception.ZipException;
+import net.lingala.zip4j.model.FileHeader;
+import net.lingala.zip4j.model.UnzipParameters;
 
 /**
  * Zipfile-related utility functions.
  */
 public class ZipUtils {
+
+  private static final int MAX_ENTRY_COUNT = 10_000;
+  private static final long MAX_COMPRESSED_BYTES = 256L * 1024L * 1024L;
+  private static final long MAX_UNCOMPRESSED_BYTES = 1024L * 1024L * 1024L;
+  private static final long MAX_ENTRY_UNCOMPRESSED_BYTES = 256L * 1024L * 1024L;
 
   /**
    * Returns a byte array for a zipfile of the given list of files.
@@ -66,9 +76,137 @@ public class ZipUtils {
    */
   public static Path unzip(Path zipPath, Path outputDir) throws IOException {
     ZipFile zipFile = new ZipFile(zipPath.toFile());
-    zipFile.extractAll(outputDir.toString());
-    zipFile.close();
-    return outputDir;
+    Path destination = outputDir.toAbsolutePath().normalize();
+    Files.createDirectories(destination);
+    Path realDestination = destination.toRealPath();
+    Path stagingDir = Files.createTempDirectory(realDestination, ".zip-extract-");
+
+    try {
+      List<FileHeader> fileHeaders = zipFile.getFileHeaders();
+      validateEntries(fileHeaders, stagingDir);
+
+      UnzipParameters parameters = new UnzipParameters();
+      parameters.setExtractSymbolicLinks(false);
+      zipFile.extractAll(stagingDir.toString(), parameters);
+      moveExtractedContents(stagingDir, realDestination);
+      return outputDir;
+    }
+    finally {
+      zipFile.close();
+      deleteRecursively(stagingDir);
+    }
+  }
+
+  /**
+   * Validates archive metadata before any archive contents are extracted.
+   *
+   * @param fileHeaders archive entries
+   * @param extractionRoot canonical staging directory
+   * @throws IOException when an archive exceeds a limit or contains an unsafe path
+   */
+  static void validateEntries(List<FileHeader> fileHeaders, Path extractionRoot)
+      throws IOException {
+    if (fileHeaders.size() > MAX_ENTRY_COUNT) {
+      throw new ZipException("ZIP archive contains too many entries");
+    }
+
+    long compressedBytes = 0;
+    long uncompressedBytes = 0;
+    for (FileHeader fileHeader : fileHeaders) {
+      long compressedSize = fileHeader.getCompressedSize();
+      long uncompressedSize = fileHeader.getUncompressedSize();
+      if (compressedSize < 0 || uncompressedSize < 0) {
+        throw new ZipException("ZIP archive contains an entry with an invalid size");
+      }
+      if (uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+        throw new ZipException("ZIP archive entry exceeds the uncompressed size limit");
+      }
+      compressedBytes = addWithinLimit(compressedBytes, compressedSize, MAX_COMPRESSED_BYTES,
+          "ZIP archive exceeds the compressed size limit");
+      uncompressedBytes = addWithinLimit(uncompressedBytes, uncompressedSize,
+          MAX_UNCOMPRESSED_BYTES, "ZIP archive exceeds the uncompressed size limit");
+
+      String entryName = fileHeader.getFileName();
+      if (entryName == null || entryName.isBlank()) {
+        throw new ZipException("ZIP archive contains an entry without a name");
+      }
+      Path entryPath = extractionRoot.resolve(entryName.replace('\\', '/')).normalize();
+      if (!entryPath.startsWith(extractionRoot)) {
+        throw new ZipException("ZIP archive contains an unsafe entry path: " + entryName);
+      }
+    }
+  }
+
+  /**
+   * Adds an archive size while rejecting overflow and the configured limit.
+   */
+  private static long addWithinLimit(long current, long addition, long limit, String message)
+      throws ZipException {
+    if (addition > limit - current) {
+      throw new ZipException(message);
+    }
+    return current + addition;
+  }
+
+  /**
+   * Moves validated extracted contents from staging into the caller's destination.
+   */
+  private static void moveExtractedContents(Path stagingDir, Path destination) throws IOException {
+    List<Path> movedPaths = new ArrayList<>();
+    try (var paths = Files.walk(stagingDir)) {
+      List<Path> directories = paths.filter(path -> !path.equals(stagingDir))
+          .filter(Files::isDirectory).toList();
+      for (Path path : directories) {
+        Path target = destination.resolve(stagingDir.relativize(path));
+        ensureContainedTarget(target, destination);
+        Files.createDirectories(target);
+      }
+    }
+
+    try (var paths = Files.walk(stagingDir)) {
+      for (Path path : paths.filter(path -> !path.equals(stagingDir))
+          .filter(path -> !Files.isDirectory(path)).toList()) {
+        Path target = destination.resolve(stagingDir.relativize(path));
+        ensureContainedTarget(target, destination);
+        Files.createDirectories(target.getParent());
+        ensureContainedTarget(target, destination);
+        Files.move(path, target, StandardCopyOption.REPLACE_EXISTING);
+        movedPaths.add(target);
+      }
+    }
+    catch (IOException exception) {
+      for (Path movedPath : movedPaths) {
+        Files.deleteIfExists(movedPath);
+      }
+      throw exception;
+    }
+  }
+
+  /**
+   * Ensures existing destination links cannot redirect an extracted file outside the destination.
+   */
+  private static void ensureContainedTarget(Path target, Path destination) throws IOException {
+    Path existingPath = target;
+    while (existingPath != null && !Files.exists(existingPath)) {
+      existingPath = existingPath.getParent();
+    }
+    if (existingPath != null && !existingPath.toRealPath().startsWith(destination)) {
+      throw new ZipException("ZIP extraction target escapes the destination directory");
+    }
+  }
+
+  /**
+   * Deletes a staging tree after extraction succeeds or fails.
+   */
+  private static void deleteRecursively(Path path) throws IOException {
+    if (path == null || !Files.exists(path)) {
+      return;
+    }
+    try (var paths = Files.walk(path)) {
+      for (Path child : paths.sorted(Comparator.reverseOrder()).toList()) {
+        Files.deleteIfExists(child);
+      }
+    }
   }
 
 }

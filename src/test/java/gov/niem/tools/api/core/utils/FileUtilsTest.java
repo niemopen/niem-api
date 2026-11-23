@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,26 @@ public class FileUtilsTest {
     assertEquals("baseline", Files.readString(saved));
     assertFalse(Files.exists(tempDir.resolve("outside.txt")));
     assertTrue(saved.startsWith(destination.toAbsolutePath().normalize()));
+  }
+
+  @Test
+  public void quietlyDeletesTemporaryFilesAndDirectories() throws Exception {
+    Path temporaryFile = FileUtils.createTempFilePath("cleanup-test", "txt");
+    Path temporaryDirectory = FileUtils.createTempDir("cleanup-test");
+    Files.writeString(temporaryFile, "temporary");
+    Files.writeString(temporaryDirectory.resolve("nested.txt"), "temporary");
+
+    FileUtils.deleteTempFileQuietly(temporaryFile);
+    FileUtils.deleteTempDirQuietly(temporaryDirectory);
+
+    assertFalse(Files.exists(temporaryFile));
+    assertFalse(Files.exists(temporaryDirectory));
+  }
+
+  @Test
+  public void quietlyIgnoresMissingTemporaryPaths() throws IOException {
+    FileUtils.deleteTempFileQuietly(tempDir.resolve("missing.txt"));
+    FileUtils.deleteTempDirQuietly(tempDir.resolve("missing-directory"));
   }
 
 }

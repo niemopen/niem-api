@@ -254,17 +254,20 @@ public class NdrValidationService {
       }
 
       File tempResultsFiles = FileUtils.createTempFile("validation-ndr", "xml");
-      // Serializer out = this.processor.newSerializer(new File(file.getName() + "-results.xml"));
-      Serializer out = this.processor.newSerializer(tempResultsFiles);
-      out.setOutputProperty(Serializer.Property.METHOD, "xml");
-      out.setOutputProperty(Serializer.Property.INDENT, "yes");
-      transformer.transform(new StreamSource(file), out);
+      try {
+        // Serializer out = this.processor.newSerializer(new File(file.getName() + "-results.xml"));
+        Serializer out = this.processor.newSerializer(tempResultsFiles);
+        out.setOutputProperty(Serializer.Property.METHOD, "xml");
+        out.setOutputProperty(Serializer.Property.INDENT, "yes");
+        transformer.transform(new StreamSource(file), out);
 
-      List<Test> ndrResults = this.processResults(tempResultsFiles,
-          file.getName(), ndrKey, document, xpath);
-      FileUtils.deleteTempFile(tempResultsFiles);
-
-      tests.addAll(ndrResults);
+        List<Test> ndrResults = this.processResults(tempResultsFiles,
+            file.getName(), ndrKey, document, xpath);
+        tests.addAll(ndrResults);
+      }
+      finally {
+        FileUtils.deleteTempFileQuietly(tempResultsFiles.toPath());
+      }
     }
 
     return tests;

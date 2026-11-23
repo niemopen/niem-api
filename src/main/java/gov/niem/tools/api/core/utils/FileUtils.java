@@ -218,6 +218,22 @@ public class FileUtils {
   }
 
   /**
+   * Deletes a temporary file without masking the operation that requested cleanup.
+   *
+   * @param path temporary file to delete
+   */
+  public static void deleteTempFileQuietly(Path path) {
+    try {
+      if (path != null) {
+        deleteTempFile(path);
+      }
+    }
+    catch (IOException exception) {
+      log.warn("Unable to delete temporary file {}", path, exception);
+    }
+  }
+
+  /**
    * Recursively deletes the given directory if it was created as a temporary
    * directory by this utility.
    */
@@ -232,6 +248,20 @@ public class FileUtils {
   public static void deleteTempDir(Path path) throws Exception {
     if (path != null && path.toString().contains(TEMP_FILE_PREFIX)) {
       FileSystemUtils.deleteRecursively(path);
+    }
+  }
+
+  /**
+   * Deletes a temporary directory without masking the operation that requested cleanup.
+   *
+   * @param path temporary directory to delete
+   */
+  public static void deleteTempDirQuietly(Path path) {
+    try {
+      deleteTempDir(path);
+    }
+    catch (Exception exception) {
+      log.warn("Unable to delete temporary directory {}", path, exception);
     }
   }
 
@@ -278,8 +308,14 @@ public class FileUtils {
   public static Path saveFile(MultipartFile multipartFile) throws Exception {
     String extension = getFileExtension(multipartFile);
     Path tempFilePath = createTempFilePath("multipart-file", extension);
-    multipartFile.transferTo(tempFilePath);
-    return tempFilePath;
+    try {
+      multipartFile.transferTo(tempFilePath);
+      return tempFilePath;
+    }
+    catch (Exception exception) {
+      deleteTempFileQuietly(tempFilePath);
+      throw exception;
+    }
   }
 
   /**
@@ -292,8 +328,14 @@ public class FileUtils {
       throw new IOException("Uploaded filename resolves outside the destination directory");
     }
 
-    multipartFile.transferTo(path);
-    return path;
+    try {
+      multipartFile.transferTo(path);
+      return path;
+    }
+    catch (Exception exception) {
+      Files.deleteIfExists(path);
+      throw exception;
+    }
   }
 
   /**

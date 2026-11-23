@@ -124,65 +124,69 @@ public class TransformService {
       String inputExtension) throws Exception {
 
     Path tempInputFolder = FileUtils.createTempDir("transform-load-input");
+    Path extractedInputFolder = null;
+    try {
+      // Save the input multipart file to a new temporary file
+      Path inputFile = FileUtils.saveFile(multipartInputFile, tempInputFolder);
+      log.debug("User input saved to " + inputFile.toAbsolutePath().toString());
 
-    // Save the input multipart file to a new temporary file
-    Path inputFile = FileUtils.saveFile(multipartInputFile, tempInputFolder);
-    log.debug("User input saved to " + inputFile.toAbsolutePath().toString());
+      Model cmf;
 
-    Model cmf;
+      switch (from) {
+        case xsd:
+          // Read one or more XML schemas and load into a new CMF model.
+          List<Path> files = new ArrayList<Path>();
 
-    switch (from) {
-      case xsd:
-        // Read one or more XML schemas and load into a new CMF model.
-        List<Path> files = new ArrayList<Path>();
+          // Extract to a new temporary folder if input is a zip file
+          if (inputExtension.equals("zip")) {
+            extractedInputFolder = ZipUtils.unzip(inputFile);
+          }
 
-        // Extract to a new temporary folder if input is a zip file
-        if (inputExtension.equals("zip")) {
-          tempInputFolder = ZipUtils.unzip(inputFile);
-        }
+          switch (inputExtension) {
+            case "xsd":
+              // Read a single XSD file into the CMF model
+              files.add(inputFile);
+              break;
+            case "zip":
+              // Read a folder with multiple XML schemas into the CMF model
+              files = FileUtils.getFilePathsFromDirWithExtension(extractedInputFolder, "xsd");
+              files.removeIf(file -> file.getFileName().toString().equals("localTerminology.xsd"));
 
-        switch (inputExtension) {
-          case "xsd":
-            // Read a single XSD file into the CMF model
-            files.add(inputFile);
-            break;
-          case "zip":
-            // Read a folder with multiple XML schemas into the CMF model
-            files = FileUtils.getFilePathsFromDirWithExtension(tempInputFolder, "xsd");
-            files.removeIf(file -> file.getFileName().toString().equals("localTerminology.xsd"));
+              // Zip folder may also contain xml-catalog.xml files
+              List<Path> catalogs = FileUtils.getFilePathsFromDirWithFilename(extractedInputFolder,
+                  "xml-catalog");
+              files.addAll(catalogs);
+              break;
+            default:
+              // Handle unexpected input format for a transformation from XSD
+              String message = String.format("%s is not supported as an input format for a NIEM transformation from XSD", inputExtension);
+              throw new BadRequestException(message);
+          }
 
-            // Zip folder may also contain xml-catalog.xml files
-            List<Path> catalogs = FileUtils.getFilePathsFromDirWithFilename(tempInputFolder,
-                "xml-catalog");
-            files.addAll(catalogs);
-            break;
-          default:
-            // Handle unexpected input format for a transformation from XSD
-            String message = String.format("%s is not supported as an input format for a NIEM transformation from XSD", inputExtension);
-            throw new BadRequestException(message);
-        }
+          ModelFromXSD modelFromXsd = new ModelFromXSD();
+          cmf = modelFromXsd.createModel(files.stream()
+              .map(path -> path.toString())
+              .toArray(String[]::new)
+          );
 
-        ModelFromXSD modelFromXsd = new ModelFromXSD();
-        cmf = modelFromXsd.createModel(files.stream()
-          .map(path -> path.toString())
-          .toArray(String[]::new)
-        );
+          break;
 
-        break;
+        case cmf:
+          cmf = CmfUtils.loadCmf(multipartInputFile);
+          break;
 
-      case cmf:
-        cmf = CmfUtils.loadCmf(multipartInputFile);
-        break;
+        default:
+          // Handle unexpected input cases
+          String message = String.format("%s is not supported as a NIEM transformation input", from);
+          throw new BadRequestException(message);
+      }
 
-      default:
-        // Handle unexpected input cases
-        String message = String.format("%s is not supported as a NIEM transformation input", from);
-        throw new BadRequestException(message);
+      return cmf;
     }
-
-    FileUtils.deleteTempDir(tempInputFolder);
-
-    return cmf;
+    finally {
+      FileUtils.deleteTempDirQuietly(extractedInputFolder);
+      FileUtils.deleteTempDirQuietly(tempInputFolder);
+    }
 
   }
 
@@ -250,49 +254,50 @@ public class TransformService {
 
     // Create a temp directory for the results. Dir name includes a unique ID num.
     Path tempDir = FileUtils.createTempDir("transform-output");
+    try {
+      // Create a new subdirectory with a clean name (the model input file name)
+      Path xsdDir = FileUtils.createDir(FileUtils.path(tempDir.toString() + "/" + filenameBase));
 
-    // Create a new subdirectory with a clean name (the model input file name)
-    Path xsdDir = FileUtils.createDir(FileUtils.path(tempDir.toString() + "/" + filenameBase));
+      // Set up a NIEM 3.0 - 5.2 model writer or a NIEM 6.0+ model writer
+      String niem6UriBase = "https://docs.oasis-open.org/niemopen/ns/model";
 
-    // Set up a NIEM 3.0 - 5.2 model writer or a NIEM 6.0+ model writer
-    String niem6UriBase = "https://docs.oasis-open.org/niemopen/ns/model";
+      // TODO: Confirm that NIEM 6 model is handled the same as earlier models
+      Boolean isNiem6 = model.namespaceList().stream()
+          .filter(namespace -> namespace.uri().contains(niem6UriBase))
+          .findAny()
+          .isPresent();
 
-    // TODO: Confirm that NIEM 6 model is handled the same as earlier models
-    Boolean isNiem6 = model.namespaceList().stream()
-        .filter(namespace -> namespace.uri().contains(niem6UriBase))
-        .findAny()
-        .isPresent();
+      // ModelToXSDModel modelToXsdModel = isNiem6 ? new ModelToXSDModel(model)
+      //     : new ModelToN5XSD(model);
+      ModelToXSDModel modelToXsdModel = new ModelToXSDModel(model);
 
-    // ModelToXSDModel modelToXsdModel = isNiem6 ? new ModelToXSDModel(model)
-    //     : new ModelToN5XSD(model);
-    ModelToXSDModel modelToXsdModel = new ModelToXSDModel(model);
+      // Transform the CMF file to XSDs and write to the new directory above
+      modelToXsdModel.writeModelXSD(xsdDir.toFile());
 
-    // Transform the CMF file to XSDs and write to the new directory above
-    modelToXsdModel.writeModelXSD(xsdDir.toFile());
+      // Fix the transform output
+      fixXsdOutput(model, xsdDir);
 
-    // Fix the transform output
-    fixXsdOutput(model, xsdDir);
+      byte[] bytes;
 
-    byte[] bytes;
+      if (returnSingleXsd == true) {
+        // Get an individual XSD file
+        Path path = FileUtils.path(xsdDir + "/" + filenameBase + ".xsd");
+        String xsd = FileUtils.getFileText(path);
+        bytes = xsd.getBytes(StandardCharsets.UTF_8);
+      }
+      else {
+        // Zip the XSD directory to a new zip file under the temp directory
+        String zipFilePathString = String.format("%s/%s.zip", tempDir.toString(), filenameBase);
+        File zipFile = FileUtils.file(zipFilePathString);
+        ZipUtils.zip(xsdDir.toFile(), zipFilePathString);
+        bytes = Files.readAllBytes(zipFile.toPath());
+      }
 
-    if (returnSingleXsd == true) {
-      // Get an individual XSD file
-      Path path = FileUtils.path(xsdDir + "/" + filenameBase + ".xsd");
-      String xsd = FileUtils.getFileText(path);
-      bytes = xsd.getBytes(StandardCharsets.UTF_8);
+      return bytes;
     }
-    else {
-      // Zip the XSD directory to a new zip file under the temp directory
-      String zipFilePathString = String.format("%s/%s.zip", tempDir.toString(), filenameBase);
-      File zipFile = FileUtils.file(zipFilePathString);
-      ZipUtils.zip(xsdDir.toFile(), zipFilePathString);
-      bytes = Files.readAllBytes(zipFile.toPath());
+    finally {
+      FileUtils.deleteTempDirQuietly(tempDir);
     }
-
-
-    FileUtils.deleteTempDir(tempDir);
-
-    return bytes;
 
   }
 

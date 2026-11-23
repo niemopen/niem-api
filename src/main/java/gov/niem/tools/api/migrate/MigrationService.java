@@ -693,33 +693,34 @@ public class MigrationService {
 
     // Set up temp directory for files to be exported
     Path tempDir = FileUtils.createTempDir("migrate-cmf");
+    try {
+      // Get the original name from the input CMF file
+      String filenameBase = FileUtils.getFilenameBase(file);
 
-    // Get the original name from the input CMF file
-    String filenameBase = FileUtils.getFilenameBase(file);
+      // Save CMF file as filename-migrated-to-#.cmf.xml
+      String cmfFilenameBase = String.format("%s-%s", filenameBase, to);
+      File cmfFile = CmfUtils.saveCmfModel(cmf, tempDir, cmfFilenameBase);
 
-    // Save CMF file as filename-migrated-to-#.cmf.xml
-    String cmfFilenameBase = String.format("%s-%s", filenameBase, to);
-    File cmfFile = CmfUtils.saveCmfModel(cmf, tempDir, cmfFilenameBase);
+      // Save migration report as filename-migration-report-#-to-#.json
+      String reportFilenameBase = String.format("%s-migration-report-%s-to-%s",
+          filenameBase, from, to);
+      File jsonReportFile = JsonUtils.saveObjectAsJson(results, tempDir, reportFilenameBase);
 
-    // Save migration report as filename-migration-report-#-to-#.json
-    String reportFilenameBase = String.format("%s-migration-report-%s-to-%s",
-        filenameBase, from, to);
-    File jsonReportFile = JsonUtils.saveObjectAsJson(results, tempDir, reportFilenameBase);
+      // Save the list of test results from the full migration report to a CSV file
+      String csvReportFilePathString = FileUtils.normalize(String.format("%s/%s.csv",
+          tempDir, reportFilenameBase));
+      File csvReportFile = FileUtils.createFile(csvReportFilePathString);
+      CsvUtils.save(csvReportFile, results.getTestResults().toArray());
 
-    // Save the list of test results from the full migration report to a CSV file
-    String csvReportFilePathString = FileUtils.normalize(String.format("%s/%s.csv",
-        tempDir, reportFilenameBase));
-    File csvReportFile = FileUtils.createFile(csvReportFilePathString);
-    CsvUtils.save(csvReportFile, results.getTestResults().toArray());
+      // Zip the files and return the data
+      byte[] bytes = ZipUtils.zip(new LinkedList<File>(
+          List.of(cmfFile, jsonReportFile, csvReportFile)));
 
-    // Zip the files and return the data
-    byte[] bytes = ZipUtils.zip(new LinkedList<File>(
-      List.of(cmfFile, jsonReportFile, csvReportFile)));
-
-    // Delete the temporary folder
-    FileUtils.deleteTempDir(tempDir);
-
-    return bytes;
+      return bytes;
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempDir);
+    }
 
   }
 

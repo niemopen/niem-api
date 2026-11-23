@@ -49,38 +49,40 @@ public class NiemValidationService {
 
     // Unzip message specification input
     Path tempPath = ValidationUtils.createTempFolder();
-    List<File> files = this.loadFiles(tempPath, multipartFile);
-    List<File> xsdFiles = files.stream().filter(file -> file.getName().endsWith(".xsd")).toList();
+    try {
+      List<File> files = this.loadFiles(tempPath, multipartFile);
+      List<File> xsdFiles = files.stream().filter(file -> file.getName().endsWith(".xsd")).toList();
 
-    // File[] fileArray = files.toArray(File[]::new);
-    File[] xsdFileArray = xsdFiles.toArray(File[]::new);
+      // File[] fileArray = files.toArray(File[]::new);
+      File[] xsdFileArray = xsdFiles.toArray(File[]::new);
 
-    // Check for required IEPD catalog
-    File messageCatalogFile = this.findMessageCatalog(files);
+      // Check for required IEPD catalog
+      File messageCatalogFile = this.findMessageCatalog(files);
 
-    // Validate message catalog
-    this.testMessageCatalogValidation(tests, messageCatalogFile);
+      // Validate message catalog
+      this.testMessageCatalogValidation(tests, messageCatalogFile);
 
-    // TODO: [TEST] Validate sample instances and XSD in one step if present
+      // TODO: [TEST] Validate sample instances and XSD in one step if present
 
-    // TODO: [TEST] If no sample instances, validate XSDs only
-    this.testXsdValidation(tests, xsdFileArray);
+      // TODO: [TEST] If no sample instances, validate XSDs only
+      this.testXsdValidation(tests, xsdFileArray);
 
-    // Validate XML catalogs
-    this.testXmlCatalogsValidation(tests, files);
+      // Validate XML catalogs
+      this.testXmlCatalogsValidation(tests, files);
 
-    // Run NDR validation
-    List<Test> ndrTests = this.ndrValidationService.validateXsdWithNdr(files, true);
-    tests.addAll(ndrTests);
+      // Run NDR validation
+      List<Test> ndrTests = this.ndrValidationService.validateXsdWithNdr(files, true);
+      tests.addAll(ndrTests);
 
-    // TODO: [TEST] Resolve XML catalog paths and URIs
+      // TODO: [TEST] Resolve XML catalog paths and URIs
 
-    // TODO: [Test] Check for required artifacts
+      // TODO: [Test] Check for required artifacts
 
-    // TODO: Cannot delete temp folder
-    // FileUtils.deleteTempDir(tempPath);
-
-    return tests;
+      return tests;
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
 
   }
 
@@ -89,8 +91,13 @@ public class NiemValidationService {
    */
   public Test validateMessageCatalog(MultipartFile multipartFile) throws Exception {
     Path tempPath = ValidationUtils.createTempFolder();
-    File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
-    return this.validateMessageCatalog(file);
+    try {
+      File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
+      return this.validateMessageCatalog(file);
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
   }
 
   /**
@@ -225,30 +232,31 @@ public class NiemValidationService {
    */
   public List<Test> validateXsdWithNdr(MultipartFile multipartFile) throws Exception {
     Path tempPath = ValidationUtils.createTempFolder();
-    File inputFile = FileUtils.saveFile(multipartFile, tempPath).toFile();
-    List<File> files = new ArrayList<>();
+    try {
+      File inputFile = FileUtils.saveFile(multipartFile, tempPath).toFile();
+      List<File> files = new ArrayList<>();
 
-    String extension = FileUtils.getFileExtension(multipartFile);
+      String extension = FileUtils.getFileExtension(multipartFile);
 
-    if (extension.equals("zip")) {
-      // Process zip file
-      ZipUtils.unzip(inputFile.toPath(), tempPath);
-      List<Path> paths = FileUtils.getFilePathsFromDirWithExtension(tempPath, ".xsd");
-      files = paths.stream().map(Path::toFile).toList();
-    }
-    else if (extension.equals("xsd")) {
-      // Process single XSD file
-      Path xsdPath = FileUtils.saveFile(multipartFile, tempPath);
-      files.add(xsdPath.toFile());
-    }
-    else {
-      throw new BadRequestException("A zip file or a XSD file is required.");
-    }
+      if (extension.equals("zip")) {
+        // Process zip file
+        ZipUtils.unzip(inputFile.toPath(), tempPath);
+        List<Path> paths = FileUtils.getFilePathsFromDirWithExtension(tempPath, ".xsd");
+        files = paths.stream().map(Path::toFile).toList();
+      }
+      else if (extension.equals("xsd")) {
+        // Process single XSD file
+        files.add(inputFile);
+      }
+      else {
+        throw new BadRequestException("A zip file or a XSD file is required.");
+      }
 
-    // Run validation tests and clean up temp files
-    List<Test> tests = ndrValidationService.validateXsdWithNdr(files, true);
-    FileUtils.deleteTempDir(tempPath);
-    return tests;
+      return ndrValidationService.validateXsdWithNdr(files, true);
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
   }
 
   // TODO: Component QA

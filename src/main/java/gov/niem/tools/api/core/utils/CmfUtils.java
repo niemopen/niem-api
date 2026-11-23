@@ -39,29 +39,34 @@ public class CmfUtils {
     // Load CMF model
     ModelXMLReader modelXmlReader = new ModelXMLReader();
     Path tmpCmfPath = FileUtils.saveFile(multipartFile);
-    final Model[] cmfArray = {null};  // Wrapped so it can be assigned from captureLog below
-    String logString = AppUtils.captureLog(() -> {
-      cmfArray[0] = modelXmlReader.readFiles(tmpCmfPath.toFile());
-    });
+    try {
+      final Model[] cmfArray = {null};  // Wrapped so it can be assigned from captureLog below
+      String logString = AppUtils.captureLog(() -> {
+        cmfArray[0] = modelXmlReader.readFiles(tmpCmfPath.toFile());
+      });
 
-    Model cmf = cmfArray[0];
+      Model cmf = cmfArray[0];
 
-    // Throw exception with error messages if CMF did not load
-    if (cmf == null) {
-      log.debug("Load failed: Could not parse CMF");
-      log.debug(logString);
+      // Throw exception with error messages if CMF did not load
+      if (cmf == null) {
+        log.debug("Load failed: Could not parse CMF");
+        log.debug(logString);
 
-      String[] errorMessages = logString.split("\n");
-      String finalErrorMessage = "";
+        String[] errorMessages = logString.split("\n");
+        String finalErrorMessage = "";
 
-      for (String errorMessage : errorMessages) {
-        finalErrorMessage += "Line " + errorMessage.split(".cmf.xml:")[1].trim() + ". ";
+        for (String errorMessage : errorMessages) {
+          finalErrorMessage += "Line " + errorMessage.split(".cmf.xml:")[1].trim() + ". ";
+        }
+
+        throw new BadRequestException(finalErrorMessage);
       }
 
-      throw new BadRequestException(finalErrorMessage);
+      return cmf;
     }
-
-    return cmf;
+    finally {
+      FileUtils.deleteTempFileQuietly(tmpCmfPath);
+    }
 
   }
 

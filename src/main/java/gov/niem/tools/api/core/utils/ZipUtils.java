@@ -66,7 +66,13 @@ public class ZipUtils {
    */
   public static Path unzip(Path zipPath) throws IOException {
     Path outputDir = FileUtils.createTempDir("unzip");
-    return ZipUtils.unzip(zipPath, outputDir);
+    try {
+      return ZipUtils.unzip(zipPath, outputDir);
+    }
+    catch (IOException exception) {
+      FileUtils.deleteTempDirQuietly(outputDir);
+      throw exception;
+    }
   }
 
   /**

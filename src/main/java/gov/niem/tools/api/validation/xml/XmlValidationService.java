@@ -65,18 +65,19 @@ public class XmlValidationService {
    */
   public Test validateXsd(MultipartFile multipartFile) throws Exception {
     Path tempFolder = ValidationUtils.createTempFolder();
-    File inputFile = FileUtils.saveFile(multipartFile, tempFolder).toFile();
-    Test test;
-    if (inputFile.getName().endsWith(".xsd")) {
-      File[] files = {inputFile};
-      test = this.validateXsd(files);
+    try {
+      File inputFile = FileUtils.saveFile(multipartFile, tempFolder).toFile();
+      if (inputFile.getName().endsWith(".xsd")) {
+        File[] files = {inputFile};
+        return this.validateXsd(files);
+      }
+      else {
+        return this.validateXsdZip(inputFile);
+      }
     }
-    else {
-      test = this.validateXsdZip(inputFile);
+    finally {
+      FileUtils.deleteTempDirQuietly(tempFolder);
     }
-    // TODO: Cannot delete temp folder because of a file lock
-    // FileUtils.deleteTempDir(tempFolder);
-    return test;
   }
 
   /**
@@ -88,18 +89,18 @@ public class XmlValidationService {
 
     // Unzip the file to a temporary folder
     Path tempPath = ValidationUtils.createTempFolder();
-    ZipUtils.unzip(zipFile.toPath(), tempPath);
+    try {
+      ZipUtils.unzip(zipFile.toPath(), tempPath);
 
-    // Get each .xsd file
-    File[] files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
+      // Get each .xsd file
+      File[] files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
 
-    // Run XSD validation
-    Test test = this.validateXsd(files);
-
-    // TODO: Cannot delete temp folder because of a file lock
-    // FileUtils.deleteTempDir(tempPath);
-
-    return test;
+      // Run XSD validation
+      return this.validateXsd(files);
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
   }
 
   /**
@@ -203,23 +204,27 @@ public class XmlValidationService {
   public Test[] validateXml(MultipartFile multipartXmlFile, MultipartFile multipartXsdFile)
       throws Exception {
     Path tempPath = ValidationUtils.createTempFolder();
-    File xmlFile = FileUtils.saveFile(multipartXmlFile, tempPath).toFile();
-    File xsdFile = FileUtils.saveFile(multipartXsdFile, tempPath).toFile();
+    try {
+      File xmlFile = FileUtils.saveFile(multipartXmlFile, tempPath).toFile();
+      File xsdFile = FileUtils.saveFile(multipartXsdFile, tempPath).toFile();
 
-    File[] files;
+      File[] files;
 
-    if (xsdFile.getName().endsWith(".xsd")) {
-      // XSD input was a single .xsd file
-      files = new File[]{xsdFile};
+      if (xsdFile.getName().endsWith(".xsd")) {
+        // XSD input was a single .xsd file
+        files = new File[]{xsdFile};
+      }
+      else {
+        // XSD input was a zip file with multiple .xsd files
+        ZipUtils.unzip(xsdFile.toPath(), tempPath);
+        files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
+      }
+
+      return this.validateXml(xmlFile, files);
     }
-    else {
-      // XSD input was a zip file with multiple .xsd files
-      ZipUtils.unzip(xsdFile.toPath(), tempPath);
-      files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
     }
-
-    Test[] tests = this.validateXml(xmlFile, files);
-    return tests;
 
   }
 
@@ -228,8 +233,13 @@ public class XmlValidationService {
    */
   public Test validateXmlCatalog(MultipartFile xml) throws Exception {
     Path tempPath = ValidationUtils.createTempFolder();
-    File xmlFile = FileUtils.saveFile(xml, tempPath).toFile();
-    return this.validateXmlCatalog(xmlFile);
+    try {
+      File xmlFile = FileUtils.saveFile(xml, tempPath).toFile();
+      return this.validateXmlCatalog(xmlFile);
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
 
   }
 
@@ -238,15 +248,20 @@ public class XmlValidationService {
    */
   public Test validateXmlCatalog(File xmlFile) throws Exception {
     Path tempPath = ValidationUtils.createTempFolder();
-    File xsdFile = ValidationUtils.convertClassPathResourceToFile(tempPath,
-        "validation/catalog.xsd", "catalog.xsd");
+    try {
+      File xsdFile = ValidationUtils.convertClassPathResourceToFile(tempPath,
+          "validation/catalog.xsd", "catalog.xsd");
 
-    // Validation should return two results: XSD validation and XML validation
-    Test[] resultTests = this.validateXml(xmlFile, new File[] {xsdFile});
+      // Validation should return two results: XSD validation and XML validation
+      Test[] resultTests = this.validateXml(xmlFile, new File[] {xsdFile});
 
-    // Only return the result for the user's catalog file.
-    return this.getXmlTest(resultTests, "validate-xml-catalog",
-        "Validate an XML catalog file against the OASIS specification");
+      // Only return the result for the user's catalog file.
+      return this.getXmlTest(resultTests, "validate-xml-catalog",
+          "Validate an XML catalog file against the OASIS specification");
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
   }
 
 

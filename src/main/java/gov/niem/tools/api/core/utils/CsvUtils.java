@@ -12,12 +12,17 @@ import java.io.File;
  */
 public class CsvUtils {
 
+  private static final String[] DEFAULT_RESULT_COLUMNS = {"testId", "status", "entity",
+    "entityCategory", "message", "location", "comment"};
+
   /**
    * Save the given object array formatted as a CSV with column headers to the given file.
    */
   public static void save(File file, Object[] data) throws Exception {
     JsonNode jsonTree = CsvUtils.getJsonNode(data);
-    CsvSchema csvSchema = CsvUtils.schemaWithData(data, jsonTree);
+    CsvSchema csvSchema = data.length > 0
+        ? CsvUtils.schemaWithData(jsonTree)
+        : CsvUtils.schemaWithHeaderOnly(DEFAULT_RESULT_COLUMNS);
     CsvMapper csvMapper = new CsvMapper();
     csvMapper
         .writerFor(JsonNode.class)
@@ -31,7 +36,7 @@ public class CsvUtils {
   public static String toString(Object[] data, String[] columns) throws Exception {
     JsonNode jsonTree = CsvUtils.getJsonNode(data);
     CsvSchema csvSchema = data.length > 0
-        ? CsvUtils.schemaWithData(data, jsonTree)
+        ? CsvUtils.schemaWithData(jsonTree)
         : CsvUtils.schemaWithHeaderOnly(columns);
     CsvMapper csvMapper = new CsvMapper();
     return csvMapper
@@ -39,7 +44,7 @@ public class CsvUtils {
     .writeValueAsString(jsonTree);
   }
 
-  private static CsvSchema schemaWithData(Object[] data, JsonNode jsonTree) throws Exception {
+  private static CsvSchema schemaWithData(JsonNode jsonTree) throws Exception {
 
     Builder csvSchemaBuilder = CsvSchema.builder();
 

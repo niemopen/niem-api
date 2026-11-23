@@ -3,6 +3,8 @@ app:
   baseUrl: \${APP_BASE_URL:http://localhost:8080/v2}
   cors:
     allowed-origins: \${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+  logging:
+    include-request-payload: true
   search:
     index-on-startup: false
   cmf:

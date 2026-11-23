@@ -46,6 +46,9 @@ public class Config {
 
   private final String corsAllowedOrigins;
 
+  @Value("${app.logging.include-request-payload:true}")
+  private boolean includeRequestPayload;
+
   /**
    * Sets configuration fields from the application properties file.
    */
@@ -98,7 +101,8 @@ public class Config {
                 "X-NIEM-Cache-Context",
                 "Cache-Control",
                 "ETag",
-                "Last-Modified");
+                "Last-Modified",
+                "X-Request-ID");
       }
 
       @Override
@@ -161,7 +165,7 @@ public class Config {
     CommonsRequestLoggingFilter loggingFilter = new CommonsRequestLoggingFilter();
     loggingFilter.setIncludeClientInfo(true);
     loggingFilter.setIncludeQueryString(true);
-    loggingFilter.setIncludePayload(true);
+    loggingFilter.setIncludePayload(this.includeRequestPayload);
     loggingFilter.setMaxPayloadLength(64000);
     return loggingFilter;
   }

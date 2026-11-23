@@ -4,6 +4,10 @@ app:
     index-on-startup: false
 
 spring:
+  sql:
+    init:
+      schema-locations: classpath:schema.sql,classpath:schema-test.sql
+
   datasource:
     url: ${POSTGRES_URL}
     username: ${POSTGRES_USER}

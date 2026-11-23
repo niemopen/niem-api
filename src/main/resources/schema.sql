@@ -13,5 +13,3 @@ BEGIN
   RETURN trim(BOTH ''-'' FROM regexp_replace(lower(public.unaccent(trim(value))), ''[^a-z0-9\\-_\.]+'', ''-'', ''gi''));
 END;
 ';
-
-CREATE SCHEMA IF NOT EXISTS test;

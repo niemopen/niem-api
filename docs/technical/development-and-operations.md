@@ -5,15 +5,17 @@
 
 The default profile is `dev`. Other profiles include `staging`, `prod`, `openapi`, and `mep`.
 
-The servlet context path is `/v2`. Shared configuration includes the base URL, CMF version and URI, page-size limits, JPA schema validation, Lucene index location, Actuator exposure, request logging, JSON formatting, content negotiation, and CORS.
+The normal servlet context path is `/v2`; the MEP profile uses `/mep`. Shared configuration includes the base URL, CMF version and URI, page-size limits, JPA schema validation, Lucene index location, Actuator exposure, request logging, JSON formatting, content negotiation, and CORS.
 
 The application imports an optional root `.env` file. Environment variables may also be supplied through the process environment, container configuration, CI variables, or Spring command-line properties. Credentials remain external to source and generated documentation.
+
+Development and OpenAPI profiles retain verbose logging and request payload diagnostics. Staging, production, and MEP override application and web logging to `INFO` and disable request payload logging. The global exception handler logs the request method, target, client address, exception, and a correlation ID without logging request bodies or authorization headers. The correlation ID is returned as `X-Request-ID` and in the problem response. Error responses continue to include application exception messages while this service remains under active development.
 
 Dependency resolution uses Maven Central and the Red Hat GA repository for Red Hat-supported patched dependencies.
 
 Important configuration names include `POSTGRES_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `APP_BASE_URL`, `APP_CORS_ALLOWED_ORIGINS`, `SPRING_PROFILES_ACTIVE`, `HEALTHCHECK_URL`, and the non-secret HTTP deployment expectation variables listed below.
 
-The test profile uses a separate PostgreSQL `test` schema with `ddl-auto: create`. Database-backed tests must never target a shared or production schema.
+The test profile uses a separate PostgreSQL `test` schema with `ddl-auto: create`. The test profile loads `schema-test.sql` in addition to the shared database-function initialization. Database-backed tests must never target a shared or production schema.
 
 ### Configuration Reference
 
@@ -22,8 +24,8 @@ The test profile uses a separate PostgreSQL `test` schema with `ddl-auto: create
 | `POSTGRES_URL` | Database-backed profiles | Application | PostgreSQL JDBC connection URL. |
 | `POSTGRES_USER` | Database-backed profiles | Application | PostgreSQL username. |
 | `POSTGRES_PASSWORD` | Database-backed profiles | Application | PostgreSQL password supplied outside source control. |
-| `APP_BASE_URL` | Staging and production | Application/deployment | Public API base used in absolute links and OpenAPI metadata. |
-| `APP_CORS_ALLOWED_ORIGINS` | Staging and production | Application/deployment | Browser origins authorized for CORS. |
+| `APP_BASE_URL` | Staging, production, and MEP | Application/deployment | Public API base used in absolute links and OpenAPI metadata. Required for deployed profiles. |
+| `APP_CORS_ALLOWED_ORIGINS` | Staging, production, and MEP | Application/deployment | Browser origins authorized for CORS. Required for deployed profiles. |
 | `SPRING_PROFILES_ACTIVE` | Optional | Application | Selects the active Spring profile. |
 | `HEALTHCHECK_URL` | Deployment smoke checks | Container/deployment | Health endpoint used by the container and deployment checks. |
 | `POSTGRES_DIAGNOSTIC_HOST` | Manual staging diagnostic | CI administration | PostgreSQL host used only for the network reachability probe. |
@@ -80,7 +82,7 @@ The full release and HTTP evidence procedures are maintained in [Testing](testin
 
 ## Search Operations
 
-Development and test profiles disable automatic Lucene indexing to avoid sharing indexes between application contexts. Staging and production enable startup indexing. The hidden search-index route can trigger a rebuild, but production indexing should be managed through deployment procedures rather than automatic requests.
+Development and test profiles disable automatic Lucene indexing to avoid sharing indexes between application contexts. Staging, production, and MEP enable startup indexing. The hidden search-index route can trigger a rebuild, but deployed indexing should be managed through deployment procedures rather than automatic requests.
 
 ## CMFTool Submodule
 

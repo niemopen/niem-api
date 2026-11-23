@@ -13,7 +13,7 @@
 
 `SearchService.runIndexer()` listens for `ApplicationReadyEvent` and indexes `Steward`, `Model`, `Property`, and `Type` into the local Lucene directory. The separate index-build listener for `Version`, `Namespace`, `Subproperty`, and `Facet` is disabled because those entities have known indexing errors.
 
-Startup indexing is controlled by `app.search.index-on-startup`. Development and test profiles disable automatic indexing to avoid sharing a Lucene index between application contexts. Staging and production enable it. The search controller can trigger an explicit rebuild when required.
+Startup indexing is controlled by `app.search.index-on-startup`. Development and test profiles disable automatic indexing to avoid sharing a Lucene index between application contexts. Staging, production, and MEP enable it. The search controller can trigger an explicit rebuild when required.
 
 ## Analyzers And Filters
 

@@ -3,8 +3,16 @@ app:
   baseUrl: ${APP_BASE_URL}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
+  logging:
+    include-request-payload: false
   search:
     index-on-startup: true
+
+logging:
+  level:
+    gov.niem.tools: INFO
+    org.springframework.web.filter.CommonsRequestLoggingFilter: INFO
+    web: INFO
 
 spring:
   datasource:

@@ -180,7 +180,8 @@ public class FileUtils {
    * @param prefix - Descriptive text for the file name that will precede the random number.
    */
   public static Path createTempFilePath(String prefix, String extension) throws Exception {
-    return Files.createTempFile(TEMP_FILE_PREFIX + prefix + "-", "." + extension);
+    String suffix = extension.startsWith(".") ? extension : "." + extension;
+    return Files.createTempFile(TEMP_FILE_PREFIX + prefix + "-", suffix);
   }
 
   /**

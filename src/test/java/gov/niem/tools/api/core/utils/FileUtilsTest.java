@@ -104,4 +104,17 @@ public class FileUtilsTest {
         FileUtils.getFilePathsFromDirWithFilename(tempDir, "xml-catalog.xml"));
   }
 
+  @Test
+  public void normalizesTemporaryFileExtensionSeparators() throws Exception {
+    Path dottedExtension = FileUtils.createTempFilePath("extension-test", ".zip");
+    Path plainExtension = FileUtils.createTempFilePath("extension-test", "txt");
+
+    assertTrue(dottedExtension.getFileName().toString().endsWith(".zip"));
+    assertTrue(plainExtension.getFileName().toString().endsWith(".txt"));
+    assertFalse(dottedExtension.getFileName().toString().endsWith("..zip"));
+
+    FileUtils.deleteTempFileQuietly(dottedExtension);
+    FileUtils.deleteTempFileQuietly(plainExtension);
+  }
+
 }

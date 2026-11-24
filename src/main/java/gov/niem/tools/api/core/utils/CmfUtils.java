@@ -197,7 +197,7 @@ public class CmfUtils {
     modelXmlWriter.writeXML(model, outputStreamWriter);
     outputStreamWriter.flush();
     outputStreamWriter.close();
-    String xml = outputStream.toString();
+    String xml = outputStream.toString(StandardCharsets.UTF_8);
 
     // TODO: Resolve CMF XML error at source in CMF tool
     xml = xml.replace("cmf/1.0/\">", "cmf/1.0/\"");
@@ -237,7 +237,7 @@ public class CmfUtils {
     String cmfString = CmfUtils.generateString(cmfModel);
 
     // Write the CMF string to a file
-    FileUtils.saveFile(file.toPath(), cmfString.getBytes());
+    FileUtils.saveFile(file.toPath(), cmfString.getBytes(StandardCharsets.UTF_8));
 
     return file;
 

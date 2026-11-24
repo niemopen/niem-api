@@ -213,7 +213,7 @@ public class TransformService {
         ModelToRDF m2r = new ModelToRDF(model);
         m2r.writeRDF(outputStreamWriter);
         outputStreamWriter.flush();
-        results = byteArrayOutputStream.toString();
+        results = byteArrayOutputStream.toString(StandardCharsets.UTF_8);
         break;
 
       case xsd:
@@ -225,7 +225,7 @@ public class TransformService {
         ModelToJSONSchema modelToJson = new ModelToJSONSchema(model);
         modelToJson.writeSchema(outputStreamWriter);
         outputStreamWriter.flush();
-        results = byteArrayOutputStream.toString();
+        results = byteArrayOutputStream.toString(StandardCharsets.UTF_8);
         break;
 
       default:
@@ -238,7 +238,7 @@ public class TransformService {
       throw new Exception("Transform results are null");
     }
 
-    return results.getBytes();
+    return results.getBytes(StandardCharsets.UTF_8);
 
   }
 
@@ -352,7 +352,7 @@ public class TransformService {
       // Change the conformance target of reference subset schemas
       xsd = xsd.replace("/#ReferenceSchemaDocument", "/#ExtensionSchemaDocument");
 
-      FileUtils.saveFile(xsdPath, xsd.getBytes());
+      FileUtils.saveFile(xsdPath, xsd.getBytes(StandardCharsets.UTF_8));
     }
 
   }

@@ -2,6 +2,7 @@ package gov.niem.tools.api.core.utils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import lombok.extern.java.Log;
@@ -66,8 +67,8 @@ public class AppUtils {
     PrintStream originalOut = System.out;
     PrintStream originalErr = System.err;
 
-    System.setOut(new PrintStream(capturedOut));
-    System.setErr(new PrintStream(capturedOut));
+    System.setOut(new PrintStream(capturedOut, true, StandardCharsets.UTF_8));
+    System.setErr(new PrintStream(capturedOut, true, StandardCharsets.UTF_8));
 
     try {
       runnable.run();
@@ -77,7 +78,7 @@ public class AppUtils {
       System.setErr(originalErr);
     }
 
-    return capturedOut.toString();
+    return capturedOut.toString(StandardCharsets.UTF_8);
   }
 
 }

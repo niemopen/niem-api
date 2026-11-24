@@ -94,7 +94,8 @@ public class ResponseUtils {
    * Returns a response entity for a CSV file.
    */
   public static ResponseEntity<byte[]> getResponseFileCsv(String data, String filename) {
-    return getResponseFile(data.getBytes(), filename, new MediaType("text", "csv"));
+    return getResponseFile(data.getBytes(StandardCharsets.UTF_8), filename,
+        new MediaType("text", "csv"));
   }
 
 }

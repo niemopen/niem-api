@@ -117,4 +117,17 @@ public class FileUtilsTest {
     FileUtils.deleteTempFileQuietly(plainExtension);
   }
 
+  @Test
+  public void matchesFileExtensionsWithOrWithoutLeadingDots() throws Exception {
+    Path schemaDirectory = Files.createDirectory(tempDir.resolve("schemas"));
+    Path matchingSchema = Files.createFile(schemaDirectory.resolve("model.xsd"));
+    Files.createFile(schemaDirectory.resolve("model.txt"));
+    Files.createFile(schemaDirectory.resolve("schemaxsd"));
+
+    assertEquals(List.of(matchingSchema),
+        FileUtils.getFilePathsFromDirWithExtension(tempDir, "xsd"));
+    assertEquals(List.of(matchingSchema),
+        FileUtils.getFilePathsFromDirWithExtension(tempDir, ".xsd"));
+  }
+
 }

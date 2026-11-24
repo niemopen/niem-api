@@ -409,9 +409,10 @@ public class FileUtils {
   public static List<Path> getFilePathsFromDirWithExtension(Path dir, String ext)
       throws IOException {
     List<Path> filepaths = getFilePathsFromDir(dir);
+    String extension = normalizeExtension(ext);
     return filepaths
       .stream()
-      .filter(path -> path.toString().endsWith(ext))
+      .filter(path -> path.getFileName().toString().endsWith(extension))
       .collect(Collectors.toList());
   }
 
@@ -420,11 +421,22 @@ public class FileUtils {
    */
   public static List<File> getFilesFromDirWithExtension(Path dir, String ext) throws IOException {
     List<Path> filepaths = getFilePathsFromDir(dir);
+    String extension = normalizeExtension(ext);
     return filepaths
       .stream()
-      .filter(path -> path.toString().endsWith(ext))
+      .filter(path -> path.getFileName().toString().endsWith(extension))
       .map(path -> path.toFile())
       .collect(Collectors.toList());
+  }
+
+  /**
+   * Normalizes an extension to a dotted suffix for filename matching.
+   *
+   * @param extension extension with or without a leading dot
+   * @return dotted extension suffix
+   */
+  private static String normalizeExtension(String extension) {
+    return extension.startsWith(".") ? extension : "." + extension;
   }
 
   /**

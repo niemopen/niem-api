@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import net.lingala.zip4j.exception.ZipException;
@@ -40,6 +42,28 @@ public class ZipUtilsTest {
       assertFalse(paths.anyMatch(path -> path.getFileName().toString()
           .startsWith(".zip-extract-")));
     }
+  }
+
+  @Test
+  public void packagesFilesAndRemovesTemporaryArchive() throws Exception {
+    Path input = tempDir.resolve("model.txt");
+    Files.writeString(input, "baseline");
+    Set<Path> existingArchives = migrationTemporaryArchives();
+
+    byte[] archive = ZipUtils.zip(List.of(input.toFile()));
+
+    assertFalse(archive.length == 0);
+    assertEquals(existingArchives, migrationTemporaryArchives());
+  }
+
+  @Test
+  public void removesTemporaryArchiveWhenPackagingFails() throws Exception {
+    File missingFile = tempDir.resolve("missing.txt").toFile();
+    Set<Path> existingArchives = migrationTemporaryArchives();
+
+    assertThrows(Exception.class, () -> ZipUtils.zip(List.of(missingFile)));
+
+    assertEquals(existingArchives, migrationTemporaryArchives());
   }
 
   @Test
@@ -86,6 +110,18 @@ public class ZipUtilsTest {
       output.putNextEntry(new ZipEntry(entryName));
       output.write(contents.getBytes(StandardCharsets.UTF_8));
       output.closeEntry();
+    }
+  }
+
+  /**
+   * Returns migration ZIP temporary files currently present in the system temporary directory.
+   */
+  private Set<Path> migrationTemporaryArchives() throws IOException {
+    Path temporaryDirectory = Path.of(System.getProperty("java.io.tmpdir"));
+    try (var paths = Files.list(temporaryDirectory)) {
+      return Set.copyOf(paths
+          .filter(path -> path.getFileName().toString().startsWith("niem-api-tmp-migration-"))
+          .toList());
     }
   }
 }

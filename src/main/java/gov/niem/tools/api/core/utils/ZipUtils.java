@@ -30,13 +30,26 @@ public class ZipUtils {
     // Set up temp zip file
     File file = FileUtils.createTempFile("migration", ".zip");
     ZipFile zipFile = new ZipFile(file);
-    zipFile.addFiles(files);
-    zipFile.close();
+    boolean closed = false;
+    try {
+      zipFile.addFiles(files);
+      zipFile.close();
+      closed = true;
 
-    // Convert to bytes and delete the temp file
-    byte[] bytes = Files.readAllBytes(zipFile.getFile().toPath());
-    FileUtils.deleteTempFile(file);
-    return bytes;
+      // Convert the closed archive to bytes before removing the temporary file.
+      return Files.readAllBytes(zipFile.getFile().toPath());
+    }
+    finally {
+      if (!closed) {
+        try {
+          zipFile.close();
+        }
+        catch (Exception ignored) {
+          // Preserve the original archive or read failure.
+        }
+      }
+      FileUtils.deleteTempFileQuietly(file.toPath());
+    }
   }
 
   /**

@@ -53,4 +53,18 @@ public class CmfUtilsTest {
 
     assertTrue(exception.getMessage().contains("CMF file could not be parsed"));
   }
+
+  @Test
+  public void convertsOnlyTheTerminalTypeSuffixForAugmentationNames() {
+    assertEquals("PersonAugmentationType", CmfUtils.getAugmentationClassName("PersonType"));
+    assertEquals("TypeContainerAugmentationType",
+        CmfUtils.getAugmentationClassName("TypeContainerType"));
+    assertEquals("Person", CmfUtils.getAugmentationClassName("Person"));
+  }
+
+  @Test
+  public void preservesAugmentationNamespaceQualification() {
+    assertEquals("j:TypeContainerAugmentationType",
+        CmfUtils.getAugmentationClassQname("j", "TypeContainerType"));
+  }
 }

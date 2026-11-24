@@ -286,7 +286,11 @@ public class CmfUtils {
    * <p>For example, returns "PersonAugmentationType" when given "PersonType".
    */
   public static String getAugmentationClassName(String augmentedTypeName) {
-    return augmentedTypeName.replace("Type", "AugmentationType");
+    if (augmentedTypeName == null || !augmentedTypeName.endsWith("Type")) {
+      return augmentedTypeName;
+    }
+    return augmentedTypeName.substring(0, augmentedTypeName.length() - "Type".length())
+        + "AugmentationType";
   }
 
   /**

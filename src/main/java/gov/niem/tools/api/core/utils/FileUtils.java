@@ -161,8 +161,14 @@ public class FileUtils {
    */
   public static File createFile(String path, byte[] bytes) throws Exception {
     File newFile = createFile(path);
-    org.apache.commons.io.FileUtils.writeByteArrayToFile(newFile, bytes);
-    return newFile;
+    try {
+      org.apache.commons.io.FileUtils.writeByteArrayToFile(newFile, bytes);
+      return newFile;
+    }
+    catch (Exception exception) {
+      Files.deleteIfExists(newFile.toPath());
+      throw exception;
+    }
   }
 
   /**

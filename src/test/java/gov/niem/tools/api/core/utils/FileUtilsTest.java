@@ -3,6 +3,7 @@ package gov.niem.tools.api.core.utils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -148,6 +149,15 @@ public class FileUtilsTest {
     assertTrue(FileUtils.filesMatch(first, matching));
     assertFalse(FileUtils.filesMatch(first, different));
     assertTrue(FileUtils.getPathsFromDir(tempDir).contains(nestedFile));
+  }
+
+  @Test
+  public void removesNewFileWhenByteWritingFails() {
+    Path output = tempDir.resolve("failed-write.bin");
+
+    assertThrows(Exception.class, () -> FileUtils.createFile(output.toString(), null));
+
+    assertFalse(Files.exists(output));
   }
 
 }

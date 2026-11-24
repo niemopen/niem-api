@@ -137,4 +137,17 @@ public class FileUtilsTest {
     assertEquals("model", FileUtils.getFilenameBase("model.CMF.XML"));
   }
 
+  @Test
+  public void comparesUtf8FilesAndDiscoversRecursivePaths() throws Exception {
+    Path first = Files.writeString(tempDir.resolve("first.txt"), "café — 日本語");
+    Path matching = Files.writeString(tempDir.resolve("matching.txt"), "café — 日本語");
+    Path different = Files.writeString(tempDir.resolve("different.txt"), "different");
+    Path nested = Files.createDirectories(tempDir.resolve("nested"));
+    Path nestedFile = Files.writeString(nested.resolve("nested.txt"), "nested");
+
+    assertTrue(FileUtils.filesMatch(first, matching));
+    assertFalse(FileUtils.filesMatch(first, different));
+    assertTrue(FileUtils.getPathsFromDir(tempDir).contains(nestedFile));
+  }
+
 }

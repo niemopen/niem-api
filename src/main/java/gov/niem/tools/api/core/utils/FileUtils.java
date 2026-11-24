@@ -377,10 +377,9 @@ public class FileUtils {
    * Walks the given path to return a list of all file and directory paths.
    */
   public static List<Path> getPathsFromDir(Path dir) throws IOException {
-    Stream<Path> walk = Files.walk(dir);
-    List<Path> paths = walk.collect(Collectors.toList());
-    walk.close();
-    return paths;
+    try (Stream<Path> walk = Files.walk(dir)) {
+      return walk.collect(Collectors.toList());
+    }
   }
 
   /**
@@ -478,9 +477,10 @@ public class FileUtils {
    * Returns true if the UTF-8 contents of file 1 match the contents of file 2.
    */
   public static boolean filesMatch(Path file1, Path file2) throws IOException {
-    BufferedReader reader1 = Files.newBufferedReader(file1);
-    BufferedReader reader2 = Files.newBufferedReader(file2);
-    return IOUtils.contentEquals(reader1, reader2);
+    try (BufferedReader reader1 = Files.newBufferedReader(file1);
+        BufferedReader reader2 = Files.newBufferedReader(file2)) {
+      return IOUtils.contentEquals(reader1, reader2);
+    }
   }
 
   /**

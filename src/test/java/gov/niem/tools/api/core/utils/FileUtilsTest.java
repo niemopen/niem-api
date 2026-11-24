@@ -74,4 +74,23 @@ public class FileUtilsTest {
     FileUtils.deleteTempDirQuietly(tempDir.resolve("missing-directory"));
   }
 
+  @Test
+  public void doesNotTreatMarkerInParentPathAsTemporaryOwnership() throws Exception {
+    Path markerParent = Files.createDirectory(tempDir.resolve("parent-niem-api-tmp-marker"));
+    Path ordinaryFile = Files.writeString(markerParent.resolve("ordinary.txt"), "content");
+    Path ordinaryDirectory = Files.createDirectory(markerParent.resolve("ordinary-directory"));
+    Path moveTarget = tempDir.resolve("move-target.txt");
+    Path directoryMoveTarget = tempDir.resolve("directory-move-target");
+
+    FileUtils.deleteTempFile(ordinaryFile);
+    FileUtils.deleteTempDir(ordinaryDirectory);
+    FileUtils.moveTempFile(ordinaryFile.toFile(), moveTarget.toFile());
+    FileUtils.moveTempDir(ordinaryDirectory.toFile(), directoryMoveTarget.toFile());
+
+    assertTrue(Files.exists(ordinaryFile));
+    assertTrue(Files.exists(ordinaryDirectory));
+    assertFalse(Files.exists(moveTarget));
+    assertFalse(Files.exists(directoryMoveTarget));
+  }
+
 }

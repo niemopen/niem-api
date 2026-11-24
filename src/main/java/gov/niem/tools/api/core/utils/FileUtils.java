@@ -212,7 +212,7 @@ public class FileUtils {
    * Deletes the file at the given path if it was created as a temporary file by this utility.
    */
   public static void deleteTempFile(Path path) throws IOException {
-    if (path.getFileName().toString().contains(TEMP_FILE_PREFIX)) {
+    if (isManagedTemporaryPath(path)) {
       Files.deleteIfExists(path);
     }
   }
@@ -246,7 +246,7 @@ public class FileUtils {
    * directory by this utility.
    */
   public static void deleteTempDir(Path path) throws Exception {
-    if (path != null && path.toString().contains(TEMP_FILE_PREFIX)) {
+    if (isManagedTemporaryPath(path)) {
       FileSystemUtils.deleteRecursively(path);
     }
   }
@@ -273,7 +273,7 @@ public class FileUtils {
    * @param newFile - New destination for the file, to be overwritten if it already exists.
    */
   public static void moveTempFile(File oldFile, File newFile) throws Exception {
-    if (oldFile.toString().contains(TEMP_FILE_PREFIX)) {
+    if (isManagedTemporaryPath(oldFile.toPath())) {
       org.apache.commons.io.FileUtils.copyFile(oldFile, newFile);
       oldFile.delete();
     }
@@ -297,9 +297,20 @@ public class FileUtils {
    * @param newPath - New destination for the original directory.
    */
   public static void moveTempDir(File oldPath, File newPath) throws Exception {
-    if (oldPath.toString().contains(TEMP_FILE_PREFIX)) {
+    if (isManagedTemporaryPath(oldPath.toPath())) {
       org.apache.commons.io.FileUtils.moveDirectory(oldPath, newPath);
     }
+  }
+
+  /**
+   * Determines whether a path was created by this utility based on its own filename.
+   *
+   * @param path path to inspect
+   * @return true when the path has this utility's temporary filename prefix
+   */
+  private static boolean isManagedTemporaryPath(Path path) {
+    return path != null && path.getFileName() != null
+        && path.getFileName().toString().startsWith(TEMP_FILE_PREFIX);
   }
 
   /**

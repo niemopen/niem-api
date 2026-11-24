@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
@@ -91,6 +92,16 @@ public class FileUtilsTest {
     assertTrue(Files.exists(ordinaryDirectory));
     assertFalse(Files.exists(moveTarget));
     assertFalse(Files.exists(directoryMoveTarget));
+  }
+
+  @Test
+  public void findsMatchingFilenamesInNestedDirectories() throws Exception {
+    Path nestedDirectory = Files.createDirectories(tempDir.resolve("schemas/nested"));
+    Path matchingFile = Files.createFile(nestedDirectory.resolve("xml-catalog.xml"));
+    Files.createFile(nestedDirectory.resolve("other.xml"));
+
+    assertEquals(List.of(matchingFile),
+        FileUtils.getFilePathsFromDirWithFilename(tempDir, "xml-catalog.xml"));
   }
 
 }

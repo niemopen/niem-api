@@ -154,7 +154,7 @@ public class TransformService {
 
               // Zip folder may also contain xml-catalog.xml files
               List<Path> catalogs = FileUtils.getFilePathsFromDirWithFilename(extractedInputFolder,
-                  "xml-catalog");
+                  "xml-catalog.xml");
               files.addAll(catalogs);
               break;
             default:

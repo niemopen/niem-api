@@ -453,7 +453,7 @@ public class FileUtils {
     List<Path> filepaths = getFilePathsFromDir(dir);
     return filepaths
       .stream()
-      .filter(path -> path.toString().equals(filename))
+      .filter(path -> path.getFileName().toString().equals(filename))
       .collect(Collectors.toList());
   }
 

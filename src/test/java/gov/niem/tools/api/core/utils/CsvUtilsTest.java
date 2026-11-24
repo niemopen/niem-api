@@ -38,9 +38,37 @@ public class CsvUtilsTest {
     assertTrue(csv.contains("passed,Model"));
   }
 
+  @Test
+  public void retainsFieldsThatAppearAfterTheFirstReportRow() throws Exception {
+    Path report = tempDir.resolve("heterogeneous-report.csv");
+    Object[] data = {
+      new FirstReportRow("passed"),
+      new LaterReportRow("warning", "Model")
+    };
+
+    CsvUtils.save(report.toFile(), data);
+
+    String csv = Files.readString(report);
+    assertTrue(csv.startsWith("status,entity\n"));
+    assertTrue(csv.contains("passed,\n"));
+    assertTrue(csv.contains("warning,Model\n"));
+  }
+
   /**
    * Minimal report row used to verify dynamic CSV serialization.
    */
   private record ReportRow(String status, String entity) {
+  }
+
+  /**
+   * Minimal first row without the field introduced by a later row.
+   */
+  private record FirstReportRow(String status) {
+  }
+
+  /**
+   * Minimal later row with an additional CSV field.
+   */
+  private record LaterReportRow(String status, String entity) {
   }
 }

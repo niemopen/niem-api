@@ -6,6 +6,8 @@ import com.fasterxml.jackson.dataformat.csv.CsvMapper;
 import com.fasterxml.jackson.dataformat.csv.CsvSchema;
 import com.fasterxml.jackson.dataformat.csv.CsvSchema.Builder;
 import java.io.File;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * CSV-related utility functions.
@@ -48,11 +50,12 @@ public class CsvUtils {
 
     Builder csvSchemaBuilder = CsvSchema.builder();
 
-    // Set up column names from the JSON keys
-    JsonNode firstObject = jsonTree.elements().next();
-    firstObject.fieldNames().forEachRemaining(fieldName -> {
-      csvSchemaBuilder.addColumn(fieldName);
+    // Preserve the first-seen field order while retaining fields from every result object.
+    Set<String> fieldNames = new LinkedHashSet<>();
+    jsonTree.elements().forEachRemaining(result -> {
+      result.fieldNames().forEachRemaining(fieldNames::add);
     });
+    fieldNames.forEach(csvSchemaBuilder::addColumn);
 
     return csvSchemaBuilder.build().withHeader();
   }

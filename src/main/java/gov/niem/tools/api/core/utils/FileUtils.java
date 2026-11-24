@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.extern.log4j.Log4j2;
@@ -69,8 +70,8 @@ public class FileUtils {
    * @param filename - Filename with an extension
    */
   public static String getFilenameBase(String filename) {
-    if (filename.endsWith(".cmf.xml")) {
-      return filename.replace(".cmf.xml", "");
+    if (filename.toLowerCase(Locale.ROOT).endsWith(".cmf.xml")) {
+      return filename.substring(0, filename.length() - ".cmf.xml".length());
     }
     return FilenameUtils.removeExtension(filename);
   }
@@ -93,10 +94,11 @@ public class FileUtils {
    * @param filename - Filename with extension
    */
   public static String getFileExtension(String filename) {
-    if (filename.endsWith(".cmf.xml")) {
+    String normalizedFilename = filename.toLowerCase(Locale.ROOT);
+    if (normalizedFilename.endsWith(".cmf.xml")) {
       return "cmf.xml";
     }
-    return FilenameUtils.getExtension(filename);
+    return FilenameUtils.getExtension(filename).toLowerCase(Locale.ROOT);
   }
 
   /**
@@ -436,7 +438,9 @@ public class FileUtils {
    * @return dotted extension suffix
    */
   private static String normalizeExtension(String extension) {
-    return extension.startsWith(".") ? extension : "." + extension;
+    String normalizedExtension = extension.toLowerCase(Locale.ROOT);
+    return normalizedExtension.startsWith(".")
+        ? normalizedExtension : "." + normalizedExtension;
   }
 
   /**

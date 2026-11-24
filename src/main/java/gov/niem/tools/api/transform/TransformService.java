@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
@@ -96,14 +97,15 @@ public class TransformService {
    */
   public static void checkInputFileExtension(TransformFrom from, String inputExtension)
       throws BadRequestException {
+    String normalizedExtension = inputExtension.toLowerCase(Locale.ROOT);
     switch (from) {
       case xsd:
-        if (inputExtension.equals("xsd") || inputExtension.equals("zip")) {
+        if (normalizedExtension.equals("xsd") || normalizedExtension.equals("zip")) {
           return;
         }
         break;
       case cmf:
-        if (inputExtension.equals("cmf") || inputExtension.equals("cmf.xml")) {
+        if (normalizedExtension.equals("cmf") || normalizedExtension.equals("cmf.xml")) {
           return;
         }
         break;

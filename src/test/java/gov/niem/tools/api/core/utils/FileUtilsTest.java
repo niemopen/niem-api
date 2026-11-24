@@ -130,4 +130,11 @@ public class FileUtilsTest {
         FileUtils.getFilePathsFromDirWithExtension(tempDir, ".xsd"));
   }
 
+  @Test
+  public void normalizesCaseForExtensionsAndCompoundNames() {
+    assertEquals("xsd", FileUtils.getFileExtension("model.XSD"));
+    assertEquals("cmf.xml", FileUtils.getFileExtension("model.CMF.XML"));
+    assertEquals("model", FileUtils.getFilenameBase("model.CMF.XML"));
+  }
+
 }

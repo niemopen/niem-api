@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.LinkedList;
+import java.util.Locale;
 import javax.xml.XMLConstants;
 import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
@@ -67,7 +68,7 @@ public class XmlValidationService {
     Path tempFolder = ValidationUtils.createTempFolder();
     try {
       File inputFile = FileUtils.saveFile(multipartFile, tempFolder).toFile();
-      if (inputFile.getName().endsWith(".xsd")) {
+      if (inputFile.getName().toLowerCase(Locale.ROOT).endsWith(".xsd")) {
         File[] files = {inputFile};
         return this.validateXsd(files);
       }
@@ -210,7 +211,7 @@ public class XmlValidationService {
 
       File[] files;
 
-      if (xsdFile.getName().endsWith(".xsd")) {
+      if (xsdFile.getName().toLowerCase(Locale.ROOT).endsWith(".xsd")) {
         // XSD input was a single .xsd file
         files = new File[]{xsdFile};
       }

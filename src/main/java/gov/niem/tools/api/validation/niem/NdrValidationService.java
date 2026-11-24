@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -198,7 +199,8 @@ public class NdrValidationService {
 
     XPath xpath = ValidationUtils.getXpath();
 
-    List<File> xsdFiles = files.stream().filter(file -> file.getName().endsWith(".xsd")).toList();
+    List<File> xsdFiles = files.stream()
+        .filter(file -> file.getName().toLowerCase(Locale.ROOT).endsWith(".xsd")).toList();
 
     for (File file : xsdFiles) {
       Test test = new Test("validate-ndr",

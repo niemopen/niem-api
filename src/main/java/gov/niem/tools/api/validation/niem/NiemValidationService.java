@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import javax.xml.transform.Source;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -56,7 +57,8 @@ public class NiemValidationService {
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       List<File> files = this.loadFiles(tempPath, multipartFile);
-      List<File> xsdFiles = files.stream().filter(file -> file.getName().endsWith(".xsd")).toList();
+      List<File> xsdFiles = files.stream()
+          .filter(file -> file.getName().toLowerCase(Locale.ROOT).endsWith(".xsd")).toList();
 
       // File[] fileArray = files.toArray(File[]::new);
       File[] xsdFileArray = xsdFiles.toArray(File[]::new);

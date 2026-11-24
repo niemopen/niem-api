@@ -270,6 +270,8 @@ public class TransformTest {
     // from "xsd" tests
     fileExtensionShouldPass("xsd", "xsd");
     fileExtensionShouldPass("xsd", "zip");
+    fileExtensionShouldPass("xsd", "XSD");
+    fileExtensionShouldPass("xsd", "ZIP");
 
     fileExtensionShouldFail("xsd", "json");
     fileExtensionShouldFail("xsd", "rdf");
@@ -278,6 +280,8 @@ public class TransformTest {
     // from "cmf" tests
     fileExtensionShouldPass("cmf", "cmf");
     fileExtensionShouldPass("cmf", "cmf.xml");
+    fileExtensionShouldPass("cmf", "CMF");
+    fileExtensionShouldPass("cmf", "CMF.XML");
 
     fileExtensionShouldFail("cmf", "xml");
     fileExtensionShouldFail("cmf", "xsd");

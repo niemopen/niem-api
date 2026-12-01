@@ -146,5 +146,6 @@ words:
   - Xdoclint
   - Xlint
   - xmlresolver
-ignoreWords: []
+ignoreWords:
+  - schemaxsd
 import: []

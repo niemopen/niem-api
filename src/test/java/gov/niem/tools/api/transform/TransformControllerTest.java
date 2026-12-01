@@ -1,5 +1,8 @@
 package gov.niem.tools.api.transform;
 
+import gov.niem.tools.api.core.exceptions.BadRequestException;
+import gov.niem.tools.api.core.exceptions.GlobalExceptionHandler;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -37,7 +40,9 @@ public class TransformControllerTest {
 
     TransformController controller = new TransformController();
     controller.transformService = transformService;
-    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
 
     MockMultipartFile input = new MockMultipartFile(
         "file", "model.xsd", MediaType.APPLICATION_XML_VALUE, "<schema/>".getBytes());
@@ -59,9 +64,62 @@ public class TransformControllerTest {
   public void rejectsRequestWithoutInputFile() throws Exception {
     TransformController controller = new TransformController();
     controller.transformService = mock(TransformService.class);
-    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
 
     mockMvc.perform(multipart("/transforms/models")
+            .param("from", "xsd")
+            .param("to", "cmf"))
+        .andExpect(status().isBadRequest());
+  }
+
+  /**
+   * Verifies that enum conversion rejects unsupported transformation formats.
+   */
+  @Test
+  public void rejectsUnsupportedTransformationFormat() throws Exception {
+    TransformController controller = new TransformController();
+    controller.transformService = mock(TransformService.class);
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
+
+    MockMultipartFile input = new MockMultipartFile(
+        "file", "model.xsd", MediaType.APPLICATION_XML_VALUE, "<schema/>".getBytes());
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(input)
+            .param("from", "unsupported")
+            .param("to", "cmf"))
+        .andExpect(status().isBadRequest());
+  }
+
+  /**
+   * Verifies that a transform validation failure remains a client error at the HTTP boundary.
+   */
+  @Test
+  public void returnsBadRequestForMalformedInput() throws Exception {
+    TransformService transformService = mock(TransformService.class);
+    when(transformService.getOutputFilename(TransformTo.cmf, "model", "xsd"))
+        .thenReturn("model.cmf.xml");
+    when(transformService.getOutputMediaType(TransformTo.cmf, "xsd"))
+        .thenReturn(MediaType.APPLICATION_XML);
+    when(transformService.transform(eq(TransformFrom.xsd), eq(TransformTo.cmf),
+        org.mockito.ArgumentMatchers.any()))
+        .thenThrow(new BadRequestException("Malformed model input"));
+
+    TransformController controller = new TransformController();
+    controller.transformService = transformService;
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
+
+    MockMultipartFile input = new MockMultipartFile(
+        "file", "model.xsd", MediaType.APPLICATION_XML_VALUE, "not XML".getBytes());
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(input)
             .param("from", "xsd")
             .param("to", "cmf"))
         .andExpect(status().isBadRequest());

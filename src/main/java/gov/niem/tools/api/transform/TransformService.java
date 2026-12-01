@@ -152,7 +152,8 @@ public class TransformService {
             case "zip":
               // Read a folder with multiple XML schemas into the CMF model
               files = FileUtils.getFilePathsFromDirWithExtension(extractedInputFolder, "xsd");
-              files.removeIf(file -> file.getFileName().toString().equals("localTerminology.xsd"));
+              files.removeIf(file -> file.getFileName().toString()
+                  .equalsIgnoreCase("localTerminology.xsd"));
 
               // Zip folder may also contain xml-catalog.xml files
               List<Path> catalogs = FileUtils.getFilePathsFromDirWithFilename(extractedInputFolder,

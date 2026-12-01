@@ -419,7 +419,7 @@ public class FileUtils {
     String extension = normalizeExtension(ext);
     return filepaths
       .stream()
-      .filter(path -> path.getFileName().toString().endsWith(extension))
+      .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(extension))
       .collect(Collectors.toList());
   }
 
@@ -431,7 +431,7 @@ public class FileUtils {
     String extension = normalizeExtension(ext);
     return filepaths
       .stream()
-      .filter(path -> path.getFileName().toString().endsWith(extension))
+      .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(extension))
       .map(path -> path.toFile())
       .collect(Collectors.toList());
   }

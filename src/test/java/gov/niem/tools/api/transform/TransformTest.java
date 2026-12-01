@@ -290,6 +290,16 @@ public class TransformTest {
   }
 
   /**
+   * Verifies that uppercase XSD extensions retain the single-file output contract.
+   */
+  @Test
+  public void checkUppercaseXsdOutputContract() throws Exception {
+    assertEquals("model.xsd", transformService.getOutputFilename(TransformTo.xsd, "model", "XSD"));
+    assertEquals(org.springframework.http.MediaType.APPLICATION_XML,
+        transformService.getOutputMediaType(TransformTo.xsd, "XSD"));
+  }
+
+  /**
    * Run the transform and return the results as a byte array, which can be converted
    * to a string or saved as a zip file.
    */

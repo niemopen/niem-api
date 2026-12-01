@@ -220,7 +220,7 @@ public class TransformService {
 
       case xsd:
         outputStreamWriter.close();
-        Boolean returnSingleFile = inputExtension.equals("xsd");
+        Boolean returnSingleFile = inputExtension.equalsIgnoreCase("xsd");
         return generateXsdOutput(model, filenameBase, returnSingleFile);
 
       case json_schema:
@@ -564,13 +564,15 @@ public class TransformService {
   public String getOutputFilename(TransformTo to, String filenameBase, String inputExtension)
       throws Exception {
 
+    String normalizedExtension = inputExtension.toLowerCase(Locale.ROOT);
+
     switch (to) {
       case cmf:
         return filenameBase + ".cmf.xml";
       case rdf:
         return filenameBase + ".ttl";
       case xsd:
-        return filenameBase + (inputExtension.equals("xsd") ? ".xsd" : ".zip");
+        return filenameBase + (normalizedExtension.equals("xsd") ? ".xsd" : ".zip");
       case json_schema:
         return filenameBase + ".schema.json";
       default:
@@ -585,6 +587,8 @@ public class TransformService {
   public MediaType getOutputMediaType(TransformTo to, String inputExtension)
       throws Exception {
 
+    String normalizedExtension = inputExtension.toLowerCase(Locale.ROOT);
+
     switch (to) {
       case cmf:
         return MediaType.APPLICATION_XML;
@@ -593,7 +597,7 @@ public class TransformService {
       case rdf:
         return MediaType.TEXT_PLAIN;
       case xsd:
-        return inputExtension.equals("xsd")
+        return normalizedExtension.equals("xsd")
           ? MediaType.APPLICATION_XML
           : MediaType.valueOf("application/zip");
       default:

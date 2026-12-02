@@ -251,6 +251,7 @@ public class TransformService {
    *
    * @param returnSingleXsd - True to return a single XSD file with the
    *      given name (filenameBase) instead of the full zip.
+   * @return generated XSD bytes, either as one schema or as a ZIP archive
    */
   public byte[] generateXsdOutput(Model model, String filenameBase,
       Boolean returnSingleXsd) throws Exception {
@@ -261,17 +262,7 @@ public class TransformService {
       // Create a new subdirectory with a clean name (the model input file name)
       Path xsdDir = FileUtils.createDir(FileUtils.path(tempDir.toString() + "/" + filenameBase));
 
-      // Set up a NIEM 3.0 - 5.2 model writer or a NIEM 6.0+ model writer
-      String niem6UriBase = "https://docs.oasis-open.org/niemopen/ns/model";
-
-      // TODO: Confirm that NIEM 6 model is handled the same as earlier models
-      Boolean isNiem6 = model.namespaceList().stream()
-          .filter(namespace -> namespace.uri().contains(niem6UriBase))
-          .findAny()
-          .isPresent();
-
-      // ModelToXSDModel modelToXsdModel = isNiem6 ? new ModelToXSDModel(model)
-      //     : new ModelToN5XSD(model);
+      // Create a new CMF Tool Model Writer
       ModelToXSDModel modelToXsdModel = new ModelToXSDModel(model);
 
       // Transform the CMF file to XSDs and write to the new directory above

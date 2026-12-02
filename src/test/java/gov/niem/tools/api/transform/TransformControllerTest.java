@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -73,6 +74,23 @@ public class TransformControllerTest {
             .param("from", "xsd")
             .param("to", "cmf"))
         .andExpect(status().isBadRequest());
+  }
+
+  /**
+   * Verifies that the multipart content type is required by request mapping.
+   */
+  @Test
+  public void rejectsUnsupportedRequestContentType() throws Exception {
+    TransformController controller = new TransformController();
+    controller.transformService = mock(TransformService.class);
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
+
+    mockMvc.perform(post("/transforms/models")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}"))
+        .andExpect(status().isUnsupportedMediaType());
   }
 
   /**

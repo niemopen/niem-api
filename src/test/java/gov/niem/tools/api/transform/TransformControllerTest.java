@@ -96,6 +96,26 @@ public class TransformControllerTest {
   }
 
   /**
+   * Verifies that the required output format is enforced by request binding.
+   */
+  @Test
+  public void rejectsRequestWithoutOutputFormat() throws Exception {
+    TransformController controller = new TransformController();
+    controller.transformService = mock(TransformService.class);
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
+
+    MockMultipartFile input = new MockMultipartFile(
+        "file", "model.xsd", MediaType.APPLICATION_XML_VALUE, "<schema/>".getBytes());
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(input)
+            .param("from", "xsd"))
+        .andExpect(status().isBadRequest());
+  }
+
+  /**
    * Verifies that a transform validation failure remains a client error at the HTTP boundary.
    */
   @Test

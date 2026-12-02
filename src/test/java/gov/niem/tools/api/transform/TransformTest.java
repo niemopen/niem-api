@@ -10,11 +10,13 @@ import gov.niem.tools.api.validation.xml.XmlValidationService;
 
 import org.mitre.niem.cmf.ClassType;
 import org.mitre.niem.cmf.Model;
+import org.mitre.niem.cmf.Namespace;
 import org.mitre.niem.cmf.PropertyAssociation;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -344,6 +346,22 @@ public class TransformTest {
     assertEquals("model.xsd", transformService.getOutputFilename(TransformTo.xsd, "model", "XSD"));
     assertEquals(org.springframework.http.MediaType.APPLICATION_XML,
         transformService.getOutputMediaType(TransformTo.xsd, "XSD"));
+  }
+
+  /**
+   * Ensures duplicate schema basenames are resolved by their complete model-relative path.
+   */
+  @Test
+  public void checkNamespaceImportPathMatching() {
+    Namespace first = new Namespace("first", "urn:test:first");
+    first.setDocumentFilePath("models/first/shared.xsd");
+    Namespace second = new Namespace("second", "urn:test:second");
+    second.setDocumentFilePath("models/second/shared.xsd");
+    List<Namespace> namespaces = List.of(first, second);
+
+    assertEquals(second,
+        TransformService.findNamespaceByDocumentPath(namespaces, "models/second/shared.xsd"));
+    assertNull(TransformService.findNamespaceByDocumentPath(namespaces, "shared.xsd"));
   }
 
   /**

@@ -322,7 +322,7 @@ public class TransformService {
       xsd = xsd.replace("<xs:import>", "<xs:import");
 
       // Add the uri to xs:import elements
-      xsd = fixXsdImports(model, xsd);
+      xsd = fixXsdImports(model, xsd, xsdPath, xsdDir);
 
       // Remove the errant closing tag on element refs in a sequence
       xsd = xsd.replace("<xs:element>", "<xs:element ");
@@ -351,7 +351,16 @@ public class TransformService {
 
   }
 
-  private String fixXsdImports(Model model, String xsd) {
+  /**
+   * Adds namespace URIs to generated imports by matching their normalized model paths.
+   *
+   * @param model source CMF model
+   * @param xsd serialized schema being repaired
+   * @param xsdPath generated schema path
+   * @param xsdRoot generated model output root
+   * @return schema with matching import namespace attributes added
+   */
+  private String fixXsdImports(Model model, String xsd, Path xsdPath, Path xsdRoot) {
 
     String oldImportText = "   <xs:import\n" + " ".repeat(14) + "schemaLocation=\"(.*)\"/>";
     Pattern pattern = Pattern.compile(oldImportText);
@@ -360,27 +369,72 @@ public class TransformService {
     List<Namespace> namespaces = model.namespaceList();
 
     while (matcher.find()) {
-      // Get the filename from the import
+      // Resolve the import against the current schema so duplicate basenames remain distinct.
       String relativePath = matcher.group(1);
-      int index = relativePath.lastIndexOf("/");
-      String filename = relativePath.substring(index + 1);
+      Path importedPath = xsdPath.getParent().resolve(relativePath).normalize();
+      String normalizedImportPath = normalizeModelPath(xsdRoot, importedPath);
 
-      // Get the uri from the model based on the file name
-      String uri = null;
-      for (Namespace namespace : namespaces) {
-        if (namespace.documentFilePath().contains(filename)) {
-          // Update the XSD
-          uri = namespace.uri();
-          String newImportText = String.format("   <xs:import namespace=\"%s\" schemaLocation=\"%s\"/>", uri, relativePath);
-          xsd = xsd.replaceFirst(oldImportText, newImportText);
-          matcher = pattern.matcher(xsd);
-          break;
-        }
+      // Get the URI from the model using the complete relative document path.
+      Namespace namespace = findNamespaceByDocumentPath(namespaces, normalizedImportPath);
+      if (namespace != null) {
+        // Update the XSD
+        String newImportText = String.format("   <xs:import namespace=\"%s\" schemaLocation=\"%s\"/>",
+            namespace.uri(), relativePath);
+        xsd = xsd.replaceFirst(oldImportText, newImportText);
+        matcher = pattern.matcher(xsd);
       }
     }
 
     return xsd;
 
+  }
+
+  /**
+   * Converts a generated path to a model-relative slash-separated path.
+   */
+  private String normalizeModelPath(Path root, Path path) {
+    return normalizeModelPath(root.relativize(path.normalize()).toString());
+  }
+
+  /**
+   * Normalizes a model document path for exact comparison.
+   */
+  private String normalizeModelPath(String path) {
+    return normalizeStaticModelPath(path);
+  }
+
+  /**
+   * Finds the only namespace with the given normalized document path.
+   *
+   * <p>Returning no match for duplicate paths prevents an ambiguous model from silently using
+   * whichever namespace happens to appear first in the collection.
+   *
+   * @param namespaces model namespaces
+   * @param documentPath normalized model-relative document path
+   * @return the unique matching namespace, or {@code null} when none or multiple match
+   */
+  static Namespace findNamespaceByDocumentPath(List<Namespace> namespaces, String documentPath) {
+    Namespace match = null;
+    for (Namespace namespace : namespaces) {
+      if (normalizeStaticModelPath(namespace.documentFilePath()).equals(documentPath)) {
+        if (match != null) {
+          return null;
+        }
+        match = namespace;
+      }
+    }
+    return match;
+  }
+
+  /**
+   * Normalizes a model document path for the package-level matching helper.
+   */
+  private static String normalizeStaticModelPath(String path) {
+    String normalized = path.replace('\\', '/');
+    while (normalized.startsWith("./")) {
+      normalized = normalized.substring(2);
+    }
+    return normalized;
   }
 
   /**

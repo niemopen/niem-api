@@ -6,6 +6,7 @@ import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.core.utils.CmfUtils;
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.core.utils.ZipUtils;
+import gov.niem.tools.api.validation.xml.XmlValidationService;
 
 import org.mitre.niem.cmf.ClassType;
 import org.mitre.niem.cmf.Model;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -32,6 +34,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.zip.ZipFile;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -165,6 +170,9 @@ public class TransformTest {
     Path expectedZipDir = FileUtils.createTempDir("zip");
     ZipUtils.unzip(Paths.get(expectedOutputUrl.toURI()), expectedZipDir);
 
+    assertZipEntriesMatch(actualZipFile, Paths.get(expectedOutputUrl.toURI()));
+    assertEquals(1, new XmlValidationService().validateXsdZip(actualZipFile).countPassed());
+
     // Get the list of XSD file paths from the results and the expected folders
     List<Path> actualPaths = FileUtils.getFilePathsFromDirWithExtension(actualZipDir, "xsd");
     List<Path> expectedPaths = FileUtils.getFilePathsFromDirWithExtension(expectedZipDir, "xsd");
@@ -207,6 +215,45 @@ public class TransformTest {
     String actual = new String(bytes, StandardCharsets.UTF_8);
 
     assertEquals(expected, actual);
+    assertWellFormedXml(bytes);
+  }
+
+  /**
+   * Verifies that generated and expected archives contain the same safe entry paths.
+   */
+  private void assertZipEntriesMatch(File actualZipFile, Path expectedZipFile) throws Exception {
+    Set<String> actualEntries = getZipEntryNames(actualZipFile.toPath());
+    Set<String> expectedEntries = getZipEntryNames(expectedZipFile);
+
+    assertEquals(expectedEntries, actualEntries);
+    for (String entry : actualEntries) {
+      assertTrue(!entry.startsWith("/") && !entry.contains("\\") && !entry.contains("../"),
+          "Unsafe generated ZIP entry: " + entry);
+    }
+  }
+
+  /**
+   * Returns normalized entry names from an archive without extracting its contents.
+   */
+  private Set<String> getZipEntryNames(Path zipPath) throws Exception {
+    Set<String> entries = new TreeSet<>();
+    try (ZipFile zipFile = new ZipFile(zipPath.toFile())) {
+      zipFile.stream().forEach(entry -> entries.add(entry.getName()));
+    }
+    return entries;
+  }
+
+  /**
+   * Parses generated XML with external entity and DTD access disabled.
+   */
+  private void assertWellFormedXml(byte[] xmlBytes) throws Exception {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setNamespaceAware(true);
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+    factory.newDocumentBuilder().parse(new ByteArrayInputStream(xmlBytes));
   }
 
   /**

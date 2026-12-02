@@ -5,6 +5,7 @@ import gov.niem.tools.api.core.utils.CmfUtils;
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.core.utils.ZipUtils;
 
+import org.mitre.niem.cmf.CMFException;
 import org.mitre.niem.cmf.Model;
 
 import java.io.ByteArrayOutputStream;
@@ -19,6 +20,7 @@ import java.util.Locale;
 import lombok.extern.log4j.Log4j2;
 import org.mitre.niem.json.ModelToJSONSchema;
 import org.mitre.niem.rdf.ModelToRDF;
+import org.mitre.niem.xml.XMLSchemaException;
 import org.mitre.niem.xsd.ModelFromXSD;
 import org.mitre.niem.xsd.ModelToXSDModel;
 import org.springframework.http.MediaType;
@@ -157,11 +159,16 @@ public class TransformService {
               throw new BadRequestException(message);
           }
 
-          ModelFromXSD modelFromXsd = new ModelFromXSD();
-          cmf = modelFromXsd.createModel(files.stream()
-              .map(path -> path.toString())
-              .toArray(String[]::new)
-          );
+          try {
+            ModelFromXSD modelFromXsd = new ModelFromXSD();
+            cmf = modelFromXsd.createModel(files.stream()
+                .map(path -> path.toString())
+                .toArray(String[]::new)
+            );
+          }
+          catch (XMLSchemaException | CMFException exception) {
+            throw new BadRequestException("Unable to parse XML schema: " + exception.getMessage());
+          }
 
           break;
 

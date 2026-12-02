@@ -309,6 +309,32 @@ public class TransformTest {
   }
 
   /**
+   * Verifies that an empty XSD upload is rejected as invalid model input.
+   */
+  @Test
+  public void checkEmptyXsdUpload() {
+    MultipartFile input = new MockMultipartFile(
+        "file", "model.xsd", "application/xml", new byte[0]);
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> transformService.transform(TransformFrom.xsd, TransformTo.cmf, input));
+    assertTrue(exception.getReason().contains("Unable to parse XML schema"));
+  }
+
+  /**
+   * Verifies that an upload without a usable filename is rejected before loading.
+   */
+  @Test
+  public void checkMissingUploadFilename() {
+    MultipartFile input = new MockMultipartFile(
+        "file", null, "application/octet-stream", new byte[0]);
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> transformService.transform(TransformFrom.xsd, TransformTo.cmf, input));
+    assertTrue(exception.getReason().contains("extension"));
+  }
+
+  /**
    * Check if input file extensions are valid based on the given transformation "from" values.
    */
   @Test

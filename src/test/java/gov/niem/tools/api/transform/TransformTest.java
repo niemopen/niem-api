@@ -335,6 +335,19 @@ public class TransformTest {
   }
 
   /**
+   * Verifies that an invalid ZIP upload is rejected as invalid client input.
+   */
+  @Test
+  public void checkInvalidZipUpload() {
+    MultipartFile input = new MockMultipartFile(
+        "file", "models.zip", "application/zip", "not a ZIP archive".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> transformService.transform(TransformFrom.xsd, TransformTo.cmf, input));
+    assertTrue(exception.getReason().contains("Unable to parse ZIP archive"));
+  }
+
+  /**
    * Check if input file extensions are valid based on the given transformation "from" values.
    */
   @Test

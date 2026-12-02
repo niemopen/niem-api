@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import lombok.extern.log4j.Log4j2;
+import net.lingala.zip4j.exception.ZipException;
 import org.mitre.niem.json.ModelToJSONSchema;
 import org.mitre.niem.rdf.ModelToRDF;
 import org.mitre.niem.xml.XMLSchemaException;
@@ -134,7 +135,13 @@ public class TransformService {
 
           // Extract to a new temporary folder if input is a zip file
           if (inputExtension.equals("zip")) {
-            extractedInputFolder = ZipUtils.unzip(inputFile);
+            try {
+              extractedInputFolder = ZipUtils.unzip(inputFile);
+            }
+            catch (ZipException exception) {
+              String message = "Unable to parse ZIP archive: " + exception.getMessage();
+              throw new BadRequestException(message);
+            }
           }
 
           switch (inputExtension) {

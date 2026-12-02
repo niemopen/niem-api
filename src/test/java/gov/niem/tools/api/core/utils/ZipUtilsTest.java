@@ -67,6 +67,17 @@ public class ZipUtilsTest {
   }
 
   @Test
+  public void removesPartialArchiveWhenDirectoryPackagingFails() throws Exception {
+    Path missingSource = tempDir.resolve("missing-source");
+    Path outputArchive = tempDir.resolve("output.zip");
+
+    assertThrows(IOException.class,
+        () -> ZipUtils.zip(missingSource.toFile(), outputArchive.toString()));
+
+    assertFalse(Files.exists(outputArchive));
+  }
+
+  @Test
   public void rejectsUnsafeArchiveEntryBeforeExtraction() throws Exception {
     Path zipPath = tempDir.resolve("unsafe.zip");
     writeZip(zipPath, "../outside.txt", "unsafe");

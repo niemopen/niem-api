@@ -57,9 +57,19 @@ public class ZipUtils {
    */
   public static void zip(File sourceDir, String zipFilePathString)
       throws ZipException, IOException {
-    ZipFile zipFile = new ZipFile(zipFilePathString);
-    zipFile.addFolder(sourceDir);
-    zipFile.close();
+    Path zipPath = Path.of(zipFilePathString);
+    try (ZipFile zipFile = new ZipFile(zipFilePathString)) {
+      zipFile.addFolder(sourceDir);
+    }
+    catch (IOException | RuntimeException exception) {
+      try {
+        Files.deleteIfExists(zipPath);
+      }
+      catch (IOException cleanupException) {
+        exception.addSuppressed(cleanupException);
+      }
+      throw exception;
+    }
   }
 
   /**
@@ -94,25 +104,25 @@ public class ZipUtils {
    * @return - Path to the temporary folder where the files have been extracted.
    */
   public static Path unzip(Path zipPath, Path outputDir) throws IOException {
-    ZipFile zipFile = new ZipFile(zipPath.toFile());
-    Path destination = outputDir.toAbsolutePath().normalize();
-    Files.createDirectories(destination);
-    Path realDestination = destination.toRealPath();
-    Path stagingDir = Files.createTempDirectory(realDestination, ".zip-extract-");
+    try (ZipFile zipFile = new ZipFile(zipPath.toFile())) {
+      Path destination = outputDir.toAbsolutePath().normalize();
+      Files.createDirectories(destination);
+      Path realDestination = destination.toRealPath();
+      Path stagingDir = Files.createTempDirectory(realDestination, ".zip-extract-");
 
-    try {
-      List<FileHeader> fileHeaders = zipFile.getFileHeaders();
-      validateEntries(fileHeaders, stagingDir);
+      try {
+        List<FileHeader> fileHeaders = zipFile.getFileHeaders();
+        validateEntries(fileHeaders, stagingDir);
 
-      UnzipParameters parameters = new UnzipParameters();
-      parameters.setExtractSymbolicLinks(false);
-      zipFile.extractAll(stagingDir.toString(), parameters);
-      moveExtractedContents(stagingDir, realDestination);
-      return outputDir;
-    }
-    finally {
-      zipFile.close();
-      deleteRecursively(stagingDir);
+        UnzipParameters parameters = new UnzipParameters();
+        parameters.setExtractSymbolicLinks(false);
+        zipFile.extractAll(stagingDir.toString(), parameters);
+        moveExtractedContents(stagingDir, realDestination);
+        return outputDir;
+      }
+      finally {
+        deleteRecursively(stagingDir);
+      }
     }
   }
 

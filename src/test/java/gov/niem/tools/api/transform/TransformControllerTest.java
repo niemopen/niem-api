@@ -97,6 +97,27 @@ public class TransformControllerTest {
   }
 
   /**
+   * Verifies that enum conversion rejects an unsupported output format.
+   */
+  @Test
+  public void rejectsUnsupportedOutputFormat() throws Exception {
+    TransformController controller = new TransformController();
+    controller.transformService = mock(TransformService.class);
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
+
+    MockMultipartFile input = new MockMultipartFile(
+        "file", "model.xsd", MediaType.APPLICATION_XML_VALUE, "<schema/>".getBytes());
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(input)
+            .param("from", "xsd")
+            .param("to", "unsupported"))
+        .andExpect(status().isBadRequest());
+  }
+
+  /**
    * Verifies that the required output format is enforced by request binding.
    */
   @Test

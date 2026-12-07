@@ -32,6 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathExpressionException;
@@ -46,6 +47,7 @@ import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
+import org.xml.sax.SAXException;
 
 /**
  * Validates XML Schemas against NDR validation rules.
@@ -227,7 +229,14 @@ public class NdrValidationService {
       test.startTest();
       test.results = new LinkedList<>();
 
-      Document document = ValidationUtils.getDocument(file);
+      Document document;
+      try {
+        document = ValidationUtils.getDocument(file);
+      }
+      catch (ParserConfigurationException | SAXException | IOException exception) {
+        this.failTest(tests, test, file, exception);
+        continue;
+      }
 
       String targetNamespace = ValidationUtils.getXsdRootAttributeValue(document,
           xpath, "targetNamespace");
@@ -294,6 +303,29 @@ public class NdrValidationService {
 
     return tests;
 
+  }
+
+  /**
+   * Records a schema parsing failure without aborting NDR validation for the remaining files.
+   *
+   * @param tests validation tests being accumulated
+   * @param test test associated with the schema
+   * @param file schema that could not be parsed
+   * @param exception parsing failure to expose as a diagnostic
+   */
+  private void failTest(List<Test> tests, Test test, File file, Exception exception) {
+    String message = "Unable to parse XML schema for NDR validation.";
+    TestResult result = new TestResult(test.id);
+    result.status = Status.error;
+    result.message = message;
+    result.comment = exception.getLocalizedMessage() == null
+        ? "" : exception.getLocalizedMessage();
+    result.location = file.getName();
+    test.severity = Severity.error;
+    test.status = Status.error;
+    test.results.add(result);
+    test.endTest();
+    tests.add(test);
   }
 
   private Map<String, String[]> loadRuleNumberMap()

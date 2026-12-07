@@ -2,11 +2,15 @@
 package gov.niem.tools.api.validation.niem;
 
 import gov.niem.tools.api.core.exceptions.BadRequestException;
+import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -44,6 +48,19 @@ public class NiemValidationUploadTest {
   }
 
   /**
+   * Rejects message-specification uploads that do not identify themselves as ZIP archives.
+   */
+  @Test
+  public void rejectsNonZipMessageSpecificationUpload() {
+    MockMultipartFile input = new MockMultipartFile("file", "message-specification.xsd",
+        "application/xml", "<xs:schema/>".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> service.validateMessageSpecification(input));
+    assertEquals("A ZIP archive is required.", exception.getReason());
+  }
+
+  /**
    * Rejects an empty CMF upload before CMF parsing or version checks.
    */
   @Test
@@ -67,5 +84,26 @@ public class NiemValidationUploadTest {
     BadRequestException exception = assertThrows(BadRequestException.class,
         () -> service.validateXsdWithNdr(input));
     assertEquals("Uploaded file must not be empty.", exception.getReason());
+  }
+
+  /**
+   * Keeps malformed schemas in the NDR report instead of aborting the archive validation.
+   */
+  @Test
+  public void reportsMalformedSchemaDuringNdrValidation() throws Exception {
+    Path schemaPath = Files.createTempFile("validation-malformed-", ".xsd");
+    try {
+      Files.writeString(schemaPath, "<xs:schema");
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          new NdrValidationService().validateXsdWithNdr(List.of(schemaPath.toFile()), true);
+
+      assertEquals(1, tests.size());
+      assertEquals(TestResult.Status.error, tests.get(0).results.get(0).status);
+      assertTrue(tests.get(0).results.get(0).message.contains("Unable to parse XML schema"));
+    }
+    finally {
+      Files.deleteIfExists(schemaPath);
+    }
   }
 }

@@ -52,6 +52,9 @@ public class NiemValidationService {
   public List<Test> validateMessageSpecification(MultipartFile multipartFile) throws Exception {
 
     ValidationUtils.requireNonEmptyUpload(multipartFile);
+    if (!FileUtils.getFileExtension(multipartFile).equals("zip")) {
+      throw new BadRequestException("A ZIP archive is required.");
+    }
     List<Test> tests = new LinkedList<Test>();
 
     // Unzip message specification input

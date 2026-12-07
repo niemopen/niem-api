@@ -159,6 +159,11 @@ public class TransformService {
               List<Path> catalogs = FileUtils.getFilePathsFromDirWithFilename(extractedInputFolder,
                   "xml-catalog.xml");
               files.addAll(catalogs);
+              boolean hasSchema = files.stream()
+                  .anyMatch(path -> FileUtils.getFileExtension(path).equals("xsd"));
+              if (!hasSchema) {
+                throw new BadRequestException("ZIP archive contains no usable XSD schemas");
+              }
               break;
             default:
               // Handle unexpected input format for a transformation from XSD

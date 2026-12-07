@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +37,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -345,6 +347,24 @@ public class TransformTest {
     BadRequestException exception = assertThrows(BadRequestException.class,
         () -> transformService.transform(TransformFrom.xsd, TransformTo.cmf, input));
     assertTrue(exception.getReason().contains("Unable to parse ZIP archive"));
+  }
+
+  /**
+   * Verifies that a readable archive without schemas is rejected as invalid model input.
+   */
+  @Test
+  public void checkZipWithoutSchemas() throws Exception {
+    ByteArrayOutputStream archive = new ByteArrayOutputStream();
+    try (ZipOutputStream zipOutput = new ZipOutputStream(archive)) {
+      // Leave the archive valid but empty so schema discovery has no inputs.
+    }
+
+    MultipartFile input = new MockMultipartFile(
+        "file", "models.zip", "application/zip", archive.toByteArray());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> transformService.transform(TransformFrom.xsd, TransformTo.cmf, input));
+    assertTrue(exception.getReason().contains("no usable XSD schemas"));
   }
 
   /**

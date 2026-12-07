@@ -217,6 +217,33 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Verifies that XML validation does not resolve an external document type declaration.
+   */
+  @Test
+  public void doesNotResolveExternalDtdDuringValidation() throws Exception {
+    Path xmlPath = Files.createTempFile("validation-dtd-", ".xml");
+    Path dtdPath = Files.createTempFile("validation-external-", ".dtd");
+    Path xsdPath = Files.createTempFile("validation-schema-", ".xsd");
+    try {
+      Files.writeString(dtdPath, "<!ELEMENT root EMPTY>");
+      Files.writeString(xmlPath, "<!DOCTYPE root SYSTEM '" + dtdPath.toUri() + "'><root/>");
+      Files.writeString(xsdPath, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+          + "<xs:element name=\"root\"/>"
+          + "</xs:schema>");
+
+      gov.niem.tools.api.validation.Test[] tests = xmlValidationService.validateXml(
+          xmlPath.toFile(), new File[] {xsdPath.toFile()});
+
+      assertEquals(0, tests[1].countErrors());
+    }
+    finally {
+      Files.deleteIfExists(xmlPath);
+      Files.deleteIfExists(dtdPath);
+      Files.deleteIfExists(xsdPath);
+    }
+  }
+
+  /**
    * Rejects ZIP uploads that contain no schemas instead of invoking schema compilation with an
    * empty source set.
    */

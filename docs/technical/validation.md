@@ -29,6 +29,8 @@ All supported multipart validation routes reject missing or empty uploads with a
 
 XML validation permits standard catalog DOCTYPE declarations without resolving their external DTDs. External entity and external-resource access remains disabled.
 
+The same protected SAX source is used for XML instance and catalog validation, so external DTD references are not fetched during schema-backed validation.
+
 ## NDR Validation
 
 `NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and 6.0 REF/EXT targets plus NDR 6.0 MSG/SUB targets.

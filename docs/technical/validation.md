@@ -19,11 +19,17 @@ The application also contains hidden or incomplete routes for JSON Schema, JSON 
 
 `NiemValidationService` selects bundled schemas for CMF and NIEM message catalogs and composes the multi-step message specification validation flow.
 
+XML parsing rejects DTD declarations, external entity expansion, and external DTD loading. XML
+Schema imports and includes are restricted to local `file:` resources and packaged `jar:file:`
+resources. Multipart validation accepts only the documented XSD and ZIP formats; ZIP inputs must
+contain at least one XSD schema. Temporary upload, extraction, stylesheet, and SVRL resources are
+removed on completion or failure.
+
 ## NDR Validation
 
 `NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and 6.0 REF/EXT targets plus NDR 6.0 MSG/SUB targets.
 
-NDR results are parsed from SVRL into `Test` and `TestResult` objects, with XPath-derived entity locations where possible. Validation results default to JSON and can be returned as CSV.
+NDR results are parsed from SVRL into `Test` and `TestResult` objects, with XPath-derived entity locations where possible. Compiled stylesheets are shared as immutable Saxon executables, while each request creates its own transformer. Validation results default to JSON and can be returned as CSV after common duplicate-test and duplicate-result normalization.
 
 NDR 6 currently uses an older NDR 5-based rule set with a rule-number mapping file rather than the latest PSD01 rules. NDR 3 contains the deliberate rule adjustments listed below.
 

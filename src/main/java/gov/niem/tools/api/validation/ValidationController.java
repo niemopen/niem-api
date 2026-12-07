@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -296,27 +296,34 @@ public class ValidationController {
   private Object handleResults(TestReport testReport, ResultsFormat mediaType,
       MultipartFile file) throws Exception {
 
+    this.normalizeResults(testReport);
     testReport.setDefaultComment();
 
     if (mediaType.equals(ResultsFormat.csv)) {
       return validationService.returnResultsAsCsv(testReport, file);
     }
 
-    // TODO: Fix duplicate tests in NDR validation test report
-    Set<Test> testSet = new HashSet<>(testReport.tests);
+    return testReport;
+  }
+
+  /**
+   * Removes duplicate tests and results before any report representation is serialized.
+   *
+   * <p>Both JSON and CSV responses must describe the same normalized report. A linked set keeps
+   * the existing stable test sorting while preserving the first occurrence of each result.
+   *
+   * @param testReport report to normalize in place
+   */
+  static void normalizeResults(TestReport testReport) {
+    Set<Test> testSet = new LinkedHashSet<>(testReport.tests);
     List<Test> testList = new LinkedList<>(testSet);
     Collections.sort(testList, Comparator.comparing(Test::getId));
     testReport.tests = testList;
 
-    // TODO: Fix duplicate results in NDR validation test report
     for (Test test : testReport.tests) {
-      Set<TestResult> testResultSet = new HashSet<>(test.results);
+      Set<TestResult> testResultSet = new LinkedHashSet<>(test.results);
       test.results = new LinkedList<>(testResultSet);
     }
-
-    // Default results as JSON
-    return testReport;
-
   }
 
 }

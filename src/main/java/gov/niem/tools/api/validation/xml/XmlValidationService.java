@@ -1,5 +1,6 @@
 package gov.niem.tools.api.validation.xml;
 
+import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.core.utils.ZipUtils;
 import gov.niem.tools.api.validation.Test;
@@ -11,7 +12,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedList;
-import java.util.Locale;
 import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
@@ -51,12 +51,16 @@ public class XmlValidationService {
     Path tempFolder = ValidationUtils.createTempFolder();
     try {
       File inputFile = FileUtils.saveFile(multipartFile, tempFolder).toFile();
-      if (inputFile.getName().toLowerCase(Locale.ROOT).endsWith(".xsd")) {
+      String extension = FileUtils.getFileExtension(multipartFile);
+      if (extension.equals("xsd")) {
         File[] files = {inputFile};
         return this.validateXsd(files);
       }
-      else {
+      else if (extension.equals("zip")) {
         return this.validateXsdZip(inputFile);
+      }
+      else {
+        throw new BadRequestException("A zip file or a XSD file is required.");
       }
     }
     finally {
@@ -78,6 +82,9 @@ public class XmlValidationService {
 
       // Get each .xsd file
       File[] files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
+      if (files.length == 0) {
+        throw new BadRequestException("ZIP archive contains no XSD schemas");
+      }
 
       // Run XSD validation
       return this.validateXsd(files);
@@ -194,14 +201,22 @@ public class XmlValidationService {
 
       File[] files;
 
-      if (xsdFile.getName().toLowerCase(Locale.ROOT).endsWith(".xsd")) {
+      String extension = FileUtils.getFileExtension(multipartXsdFile);
+      if (extension.equals("xsd")) {
         // XSD input was a single .xsd file
         files = new File[]{xsdFile};
       }
-      else {
+      else if (extension.equals("zip")) {
         // XSD input was a zip file with multiple .xsd files
         ZipUtils.unzip(xsdFile.toPath(), tempPath);
         files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
+      }
+      else {
+        throw new BadRequestException("A zip file or a XSD file is required.");
+      }
+
+      if (files.length == 0) {
+        throw new BadRequestException("ZIP archive contains no XSD schemas");
       }
 
       return this.validateXml(xmlFile, files);

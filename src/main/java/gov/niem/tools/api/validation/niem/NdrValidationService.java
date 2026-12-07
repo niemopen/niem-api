@@ -14,9 +14,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
@@ -53,10 +54,10 @@ import org.w3c.dom.Node;
 @Service
 public class NdrValidationService {
 
-  private Processor processor = new Processor(false);
-  private XsltCompiler compiler = this.processor.newXsltCompiler();
+  private final Processor processor = new Processor(false);
+  private final XsltCompiler compiler = this.processor.newXsltCompiler();
 
-  private Map<String, Xslt30Transformer> transformers = new HashMap<>();
+  private volatile Map<String, XsltExecutable> stylesheets = Collections.emptyMap();
 
   /**
    * Initializes NDR Schematron XSL rule files after application initialization.
@@ -68,7 +69,8 @@ public class NdrValidationService {
       log.info("NDR validators loaded");
     }
     catch (Exception exception) {
-      log.error("NDR validators failed to load");
+      log.error("NDR validators failed to load", exception);
+      throw new IllegalStateException("NDR validators failed to load", exception);
     }
   }
 
@@ -80,28 +82,35 @@ public class NdrValidationService {
    * Loads NDR Schematron XSL files.
    */
   private void initTransformers() throws IOException, SaxonApiException {
-    if (this.transformers.size() == 0) {
+    if (this.stylesheets.isEmpty()) {
       Path tempPath = FileUtils.createTempDir("validation-ndr");
+      try {
+        ValidationUtils.copyClasspathFiles(tempPath, "validation/ndr");
 
-      ValidationUtils.copyClasspathFiles(tempPath, "validation/ndr");
-
-      this.buildTransformer(tempPath, "3.0", "ref");
-      this.buildTransformer(tempPath, "3.0", "ext");
-      this.buildTransformer(tempPath, "4.0", "ref");
-      this.buildTransformer(tempPath, "4.0", "ext");
-      this.buildTransformer(tempPath, "5.0", "ref");
-      this.buildTransformer(tempPath, "5.0", "ext");
-      this.buildTransformer(tempPath, "6.0", "ref");
-      this.buildTransformer(tempPath, "6.0", "ext");
-      this.buildTransformer(tempPath, "6.0", "msg");
-      this.buildTransformer(tempPath, "6.0", "sub");
+        Map<String, XsltExecutable> loadedStylesheets = new HashMap<>();
+        this.buildTransformer(tempPath, "3.0", "ref", loadedStylesheets);
+        this.buildTransformer(tempPath, "3.0", "ext", loadedStylesheets);
+        this.buildTransformer(tempPath, "4.0", "ref", loadedStylesheets);
+        this.buildTransformer(tempPath, "4.0", "ext", loadedStylesheets);
+        this.buildTransformer(tempPath, "5.0", "ref", loadedStylesheets);
+        this.buildTransformer(tempPath, "5.0", "ext", loadedStylesheets);
+        this.buildTransformer(tempPath, "6.0", "ref", loadedStylesheets);
+        this.buildTransformer(tempPath, "6.0", "ext", loadedStylesheets);
+        this.buildTransformer(tempPath, "6.0", "msg", loadedStylesheets);
+        this.buildTransformer(tempPath, "6.0", "sub", loadedStylesheets);
+        this.stylesheets = Map.copyOf(loadedStylesheets);
+      }
+      finally {
+        FileUtils.deleteTempDirQuietly(tempPath);
+      }
     }
   }
 
   /**
    * Compiles and loads NDR stylesheets to prepare for validation requests.
    */
-  private void buildTransformer(Path tempPath, String version, String target)
+  private void buildTransformer(Path tempPath, String version, String target,
+      Map<String, XsltExecutable> loadedStylesheets)
       throws IOException, SaxonApiException {
 
     String ndrKey = this.getNdrKey(version, target);
@@ -109,9 +118,7 @@ public class NdrValidationService {
     File xslFile = FileUtils.file(tempPath + "/" + filepathString);
 
     XsltExecutable stylesheet = this.compiler.compile(xslFile);
-    Xslt30Transformer transformer = stylesheet.load30();
-
-    this.transformers.put(ndrKey, transformer);
+    loadedStylesheets.put(ndrKey, stylesheet);
   }
 
   private String getXsdNdrKey(String conformanceTargets) {
@@ -145,7 +152,19 @@ public class NdrValidationService {
     String version = matcher.group(1);
     String target = matcher.group(2);
 
-    int major = Integer.parseInt(String.valueOf(version.charAt(0)));
+    String majorVersion = version.contains(".")
+        ? version.substring(0, version.indexOf('.')) : version;
+    if (majorVersion.isBlank()) {
+      return null;
+    }
+
+    int major;
+    try {
+      major = Integer.parseInt(majorVersion);
+    }
+    catch (NumberFormatException exception) {
+      return null;
+    }
 
     switch (target) {
       case "Reference":
@@ -240,7 +259,6 @@ public class NdrValidationService {
           xpath, "conformanceTargets");
 
       String ndrKey = this.getXsdNdrKey(conformanceTargets);
-      Xslt30Transformer transformer = this.transformers.get(ndrKey);
 
       if (ndrKey == null) {
         String message = "NO NDR CONFORMANCE TARGET FOUND.  UNABLE TO RUN VALIDATION TESTS.";
@@ -249,7 +267,8 @@ public class NdrValidationService {
             "no ndr", message, comment);
         continue;
       }
-      else if (transformer == null) {
+      XsltExecutable stylesheet = this.stylesheets.get(ndrKey);
+      if (stylesheet == null) {
         String message = "NO MATCHING RULE SET FOUND.  UNABLE TO RUN VALIDATION TESTS.";
         this.skipTest(tests, test, file, Severity.warning, Status.warning, null, message, "");
         continue;
@@ -257,6 +276,7 @@ public class NdrValidationService {
 
       File tempResultsFiles = FileUtils.createTempFile("validation-ndr", "xml");
       try {
+        Xslt30Transformer transformer = stylesheet.load30();
         // Serializer out = this.processor.newSerializer(new File(file.getName() + "-results.xml"));
         Serializer out = this.processor.newSerializer(tempResultsFiles);
         out.setOutputProperty(Serializer.Property.METHOD, "xml");
@@ -280,9 +300,12 @@ public class NdrValidationService {
       throws StreamReadException, DatabindException, IOException {
     ObjectMapper objectMapper = new ObjectMapper();
     String resourcePath = "/validation/ndr/ndr-5.0-to-6.0-ruleNumbers.json";
-    // InputStream inputStream = HashMap.class.getResourceAsStream(resourcePath);
-    InputStream inputStream = getClass().getResourceAsStream(resourcePath);
-    return objectMapper.readValue(inputStream, new TypeReference<Map<String, String[]>>() {});
+    try (InputStream inputStream = getClass().getResourceAsStream(resourcePath)) {
+      if (inputStream == null) {
+        throw new IOException("Missing NDR rule-number mapping resource: " + resourcePath);
+      }
+      return objectMapper.readValue(inputStream, new TypeReference<Map<String, String[]>>() {});
+    }
   }
 
   /**
@@ -296,125 +319,123 @@ public class NdrValidationService {
 
     List<Test> tests = new LinkedList<>();
 
-    BufferedReader reader = new BufferedReader(new FileReader(file));
-    String line = reader.readLine();
-
     Map<String, String[]> ruleNumberMap = null;
     if (ndrKey.startsWith("6.0")) {
       ruleNumberMap = this.loadRuleNumberMap();
     }
 
-    while (line != null) {
-      if (!line.startsWith("   <svrl:active-pattern ")) {
+    try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+      String line = reader.readLine();
+
+      while (line != null) {
+        if (!line.startsWith("   <svrl:active-pattern ")) {
+          line = reader.readLine();
+          continue;
+        }
+
+        // Rule ID
         line = reader.readLine();
-        continue;
-      }
 
-      // Rule ID
-      line = reader.readLine();
+        if (line.contains("line=")) {
+          line = reader.readLine();
+        }
 
-      if (line.contains("line=")) {
+        String ruleId = line.split("=")[1].replaceAll("\"", "");
+
+        // Rule title
         line = reader.readLine();
-      }
+        final String ruleTitle = line.split("\"")[1];
 
-      String ruleId = line.split("=")[1].replaceAll("\"", "");
-
-      // Rule title
-      line = reader.readLine();
-      final String ruleTitle = line.split("\"")[1];
-
-      // Handle 6.0 rule number mapping (first entry)
-      String[] updatedRuleNumbers = null;
-      if (ruleNumberMap != null) {
-        updatedRuleNumbers = ruleNumberMap.get(ruleId);
-        if (updatedRuleNumbers != null && updatedRuleNumbers.length > 0) {
-          // Replace parsed rule number with first entry from the mapping
-          ruleId = updatedRuleNumbers[0];
-        }
-      }
-
-      Test test = new Test("validate-ndr-" + ruleId);
-
-      // Fix inconsistent rule number formatting
-      test.id = test.id.replace("rule1", "rule_1");
-      test.id = test.id.replace("rule7", "rule_7");
-      test.id = test.id.replace("rule8", "rule_8");
-      test.id = test.id.replace("rule9", "rule_9");
-
-      // Add leading zero to fix rule sort
-      String ruleNumber = ruleId.replace("rule", "").replace("_", "");
-      int majorDigit = Integer.parseInt(ruleNumber.split("-")[0]);
-      int minorDigit = Integer.parseInt(ruleNumber.split("-")[1]);
-
-      // Pad major and minor digit with a leading zero if needed for sorting
-      test.id = "validate-ndr-rule_"
-          + String.format("%02d", majorDigit) + "-"
-          + String.format("%02d", minorDigit);
-
-      test.ruleNumber = ruleId;
-      test.ruleUrl = this.getRuleUrl(ndrKey, ruleId);
-      test.results = new LinkedList<>();
-      test.ran = true;
-      test.description = ruleTitle;
-      test.notes = String.format("Validated %s with NDR %s rules", filename, ndrKey);
-
-      // Results
-      line = reader.readLine();
-
-      while (line != null && !line.startsWith("   <svrl:active-pattern ")) {
-
-        TestResult result = new TestResult(test.id);
-        result.location = filename;
-        result.entity = "";
-        result.entityCategory = "";
-
-        String expression = "";
-
-        if (line.startsWith("   <svrl:failed-assert")) {
-          // Report error
-          result.status = Status.error;
-          test.severity = Severity.error;
-
-          line = reader.readLine();
-          expression = line;
-
-          line = reader.readLine();
-          String message = line;
-
-          result.message = message.replace("      <svrl:text>", "").replace("</svrl:text>", "");
-          result.comment = "";
-          test.results.add(result);
-          this.getLocation(result, expression, document, xpath);
-        }
-        else if (line.startsWith("   <svrl:successful-report")) {
-          // Report warning
-          line = reader.readLine();
-          // String role = line;
-
-          // Get xpath to component
-          line = reader.readLine();
-          expression = line;
-
-          // Get rule description
-          line = reader.readLine();
-          String comment = line;
-
-          result.status = Status.warning;
-          test.severity = Severity.warning;
-          result.comment = comment.replace("      <svrl:text>", "").replace("</svrl:text>", "");
-          test.results.add(result);
-          this.getLocation(result, expression, document, xpath);
-        }
-
-
-        // Temporary special processing for 6.0 rules
-        if (ndrKey.startsWith("6.0")) {
-          if (updatedRuleNumbers == null) {
-            // 5.0 rule number did not map to 6.0 rule set
-            test.ruleNumber += " [NDR 5.0-only rule]";
+        // Handle 6.0 rule number mapping (first entry)
+        String[] updatedRuleNumbers = null;
+        if (ruleNumberMap != null) {
+          updatedRuleNumbers = ruleNumberMap.get(ruleId);
+          if (updatedRuleNumbers != null && updatedRuleNumbers.length > 0) {
+            // Replace parsed rule number with first entry from the mapping
+            ruleId = updatedRuleNumbers[0];
           }
-          else {
-            if (updatedRuleNumbers != null && updatedRuleNumbers.length > 1) {
+        }
+
+        Test test = new Test("validate-ndr-" + ruleId);
+
+        // Fix inconsistent rule number formatting
+        test.id = test.id.replace("rule1", "rule_1");
+        test.id = test.id.replace("rule7", "rule_7");
+        test.id = test.id.replace("rule8", "rule_8");
+        test.id = test.id.replace("rule9", "rule_9");
+
+        // Add leading zero to fix rule sort
+        String ruleNumber = ruleId.replace("rule", "").replace("_", "");
+        int majorDigit = Integer.parseInt(ruleNumber.split("-")[0]);
+        int minorDigit = Integer.parseInt(ruleNumber.split("-")[1]);
+
+        // Pad major and minor digit with a leading zero if needed for sorting
+        test.id = "validate-ndr-rule_"
+            + String.format("%02d", majorDigit) + "-"
+            + String.format("%02d", minorDigit);
+
+        test.ruleNumber = ruleId;
+        test.ruleUrl = this.getRuleUrl(ndrKey, ruleId);
+        test.results = new LinkedList<>();
+        test.ran = true;
+        test.description = ruleTitle;
+        test.notes = String.format("Validated %s with NDR %s rules", filename, ndrKey);
+
+        // Results
+        line = reader.readLine();
+
+        while (line != null && !line.startsWith("   <svrl:active-pattern ")) {
+
+          TestResult result = new TestResult(test.id);
+          result.location = filename;
+          result.entity = "";
+          result.entityCategory = "";
+
+          String expression = "";
+
+          if (line.startsWith("   <svrl:failed-assert")) {
+            // Report error
+            result.status = Status.error;
+            test.severity = Severity.error;
+
+            line = reader.readLine();
+            expression = line;
+
+            line = reader.readLine();
+            String message = line;
+
+            result.message = message.replace("      <svrl:text>", "").replace("</svrl:text>", "");
+            result.comment = "";
+            test.results.add(result);
+            this.getLocation(result, expression, document, xpath);
+          }
+          else if (line.startsWith("   <svrl:successful-report")) {
+            // Report warning
+            line = reader.readLine();
+            // String role = line;
+
+            // Get xpath to component
+            line = reader.readLine();
+            expression = line;
+
+            // Get rule description
+            line = reader.readLine();
+            String comment = line;
+
+            result.status = Status.warning;
+            test.severity = Severity.warning;
+            result.comment = comment.replace("      <svrl:text>", "").replace("</svrl:text>", "");
+            test.results.add(result);
+            this.getLocation(result, expression, document, xpath);
+          }
+
+          // Temporary special processing for 6.0 rules
+          if (ndrKey.startsWith("6.0")) {
+            if (updatedRuleNumbers == null) {
+              // 5.0 rule number did not map to 6.0 rule set
+              test.ruleNumber += " [NDR 5.0-only rule]";
+            }
+            else if (updatedRuleNumbers.length > 1) {
               // Note the additional 6.0 rule numbers when one 5.0 rule maps to multiple 6.0 rules
               String[] remainingRuleNumbers = Arrays.copyOfRange(updatedRuleNumbers,
                   1, updatedRuleNumbers.length);
@@ -422,18 +443,15 @@ public class NdrValidationService {
                   remainingRuleNumbers.toString());
             }
           }
+
+          line = reader.readLine();
         }
 
-        line = reader.readLine();
+        // if (test.countErrors() > 0 || test.countWarnings() > 0) {
+        tests.add(test);
+        // }
       }
-
-      // if (test.countErrors() > 0 || test.countWarnings() > 0) {
-      tests.add(test);
-      // }
-
     }
-
-    reader.close();
 
     if (ndrKey.startsWith("6.0")) {
       tests = processNdr6Results(tests);

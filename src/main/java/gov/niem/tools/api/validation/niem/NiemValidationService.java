@@ -62,6 +62,9 @@ public class NiemValidationService {
 
       // File[] fileArray = files.toArray(File[]::new);
       File[] xsdFileArray = xsdFiles.toArray(File[]::new);
+      if (xsdFileArray.length == 0) {
+        throw new BadRequestException("Message specification contains no XSD schemas");
+      }
 
       // Check for required IEPD catalog
       MessageCatalogSelection catalogSelection = selectMessageCatalog(files);
@@ -269,6 +272,10 @@ public class NiemValidationService {
       }
       else {
         throw new BadRequestException("A zip file or a XSD file is required.");
+      }
+
+      if (files.isEmpty()) {
+        throw new BadRequestException("ZIP archive contains no XSD schemas");
       }
 
       return ndrValidationService.validateXsdWithNdr(files, true);

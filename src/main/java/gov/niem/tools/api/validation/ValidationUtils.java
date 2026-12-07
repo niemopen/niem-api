@@ -5,8 +5,12 @@ import gov.niem.tools.api.validation.xml.XmlValidationUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -66,9 +70,26 @@ public class ValidationUtils {
       throw new IOException(resourcesPathString + " resources not found");
     }
 
+    Files.createDirectories(tempPath);
+
     for (Resource resource : resources) {
-      File file = FileUtils.file(tempPath + "/" + resource.getFilename());
-      FileUtils.saveFile(file.toPath(), resource.getContentAsByteArray());
+      String filename = resource.getFilename();
+      if (filename == null || filename.isBlank() || filename.endsWith("/")) {
+        continue;
+      }
+      if (resource.getURL().getProtocol().equalsIgnoreCase("file")
+          && Files.isDirectory(resource.getFile().toPath())) {
+        continue;
+      }
+      Path targetPath = tempPath.resolve(filename);
+      if (resource.getURL().getProtocol().equalsIgnoreCase("file")) {
+        Files.copy(resource.getFile().toPath(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+      }
+      else {
+        try (InputStream inputStream = resource.getInputStream()) {
+          Files.copy(inputStream, targetPath, StandardCopyOption.REPLACE_EXISTING);
+        }
+      }
     }
 
   }
@@ -135,12 +156,21 @@ public class ValidationUtils {
     SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
     try {
       factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    }
+    catch (org.xml.sax.SAXNotRecognizedException | org.xml.sax.SAXNotSupportedException exception) {
+      // Continue with the resolver and any access properties supported by this provider.
+    }
+    try {
       factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+    }
+    catch (org.xml.sax.SAXNotRecognizedException | org.xml.sax.SAXNotSupportedException exception) {
+      // Older Xerces implementations do not expose this optional property.
+    }
+    try {
       factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "file,jar");
     }
     catch (org.xml.sax.SAXNotRecognizedException | org.xml.sax.SAXNotSupportedException exception) {
-      // Older Xerces implementations do not expose the standard access properties. The resolver
-      // below provides the equivalent local-resource boundary for those implementations.
+      // The resolver below provides the equivalent local-resource boundary.
     }
     factory.setResourceResolver(new LocalResourceResolver());
     return factory;
@@ -182,8 +212,13 @@ public class ValidationUtils {
      */
     private boolean isLocalResource(String resource) {
       try {
-        String scheme = URI.create(resource).getScheme();
-        return scheme == null || scheme.equalsIgnoreCase("file") || scheme.equalsIgnoreCase("jar");
+        URI uri = URI.create(resource);
+        String scheme = uri.getScheme();
+        if (scheme == null || scheme.equalsIgnoreCase("file")) {
+          return true;
+        }
+        return scheme.equalsIgnoreCase("jar")
+            && uri.getSchemeSpecificPart().toLowerCase(Locale.ROOT).startsWith("file:");
       }
       catch (IllegalArgumentException exception) {
         return false;

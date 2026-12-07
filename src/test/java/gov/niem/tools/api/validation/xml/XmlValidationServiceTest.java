@@ -1,18 +1,23 @@
 package gov.niem.tools.api.validation.xml;
 
 import gov.niem.tools.api.TestUtils;
+import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.zip.ZipOutputStream;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
+import org.w3c.dom.ls.LSException;
 import org.xml.sax.SAXException;
 
 /**
@@ -158,6 +163,54 @@ public class XmlValidationServiceTest {
     finally {
       Files.deleteIfExists(xmlPath);
       Files.deleteIfExists(secretPath);
+    }
+  }
+
+  /**
+   * Rejects uploaded files whose filename does not identify a supported validation format.
+   */
+  @Test
+  public void rejectsUnsupportedXsdUploadFormat() {
+    MockMultipartFile input = new MockMultipartFile("file", "schema.txt", "text/plain",
+        "not a schema".getBytes());
+
+    assertThrows(BadRequestException.class, () -> xmlValidationService.validateXsd(input));
+  }
+
+  /**
+   * Rejects ZIP uploads that contain no schemas instead of invoking schema compilation with an
+   * empty source set.
+   */
+  @Test
+  public void rejectsZipWithoutSchemas() throws Exception {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (ZipOutputStream output = new ZipOutputStream(bytes)) {
+      // Create a structurally valid but empty ZIP archive.
+    }
+    MockMultipartFile input = new MockMultipartFile("file", "schemas.zip",
+        "application/zip", bytes.toByteArray());
+
+    assertThrows(BadRequestException.class, () -> xmlValidationService.validateXsd(input));
+  }
+
+  /**
+   * Rejects schema imports that would require network access.
+   */
+  @Test
+  public void rejectsExternalSchemaImports() throws Exception {
+    Path schemaPath = Files.createTempFile("validation-schema-", ".xsd");
+    try {
+      Files.writeString(schemaPath, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+          + "<xs:import namespace=\"urn:external\" "
+          + "schemaLocation=\"http://example.invalid/external.xsd\"/>"
+          + "</xs:schema>");
+
+      assertThrows(LSException.class,
+          () -> gov.niem.tools.api.validation.ValidationUtils.getSecureSchemaFactory()
+              .newSchema(schemaPath.toFile()));
+    }
+    finally {
+      Files.deleteIfExists(schemaPath);
     }
   }
 

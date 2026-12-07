@@ -60,6 +60,82 @@ public class TransformControllerTest {
   }
 
   /**
+   * Verifies output metadata for RDF, JSON Schema, and both XSD response modes.
+   */
+  @Test
+  public void returnsMetadataForSupportedOutputFormats() throws Exception {
+    TransformService transformService = mock(TransformService.class);
+    when(transformService.getOutputFilename(TransformTo.rdf, "model", "xsd"))
+        .thenReturn("model.ttl");
+    when(transformService.getOutputMediaType(TransformTo.rdf, "xsd"))
+        .thenReturn(MediaType.TEXT_PLAIN);
+    when(transformService.getOutputFilename(TransformTo.json_schema, "model", "xsd"))
+        .thenReturn("model.schema.json");
+    when(transformService.getOutputMediaType(TransformTo.json_schema, "xsd"))
+        .thenReturn(MediaType.APPLICATION_JSON);
+    when(transformService.getOutputFilename(TransformTo.xsd, "model", "xsd"))
+        .thenReturn("model.xsd");
+    when(transformService.getOutputMediaType(TransformTo.xsd, "xsd"))
+        .thenReturn(MediaType.APPLICATION_XML);
+    when(transformService.getOutputFilename(TransformTo.xsd, "model", "zip"))
+        .thenReturn("model.zip");
+    when(transformService.getOutputMediaType(TransformTo.xsd, "zip"))
+        .thenReturn(MediaType.valueOf("application/zip"));
+    when(transformService.transform(eq(TransformFrom.xsd), eq(TransformTo.rdf),
+        org.mockito.ArgumentMatchers.any()))
+        .thenReturn("@prefix nc: <urn:test:nc#>.".getBytes(StandardCharsets.UTF_8));
+    when(transformService.transform(eq(TransformFrom.xsd), eq(TransformTo.json_schema),
+        org.mockito.ArgumentMatchers.any()))
+        .thenReturn("{\"$schema\":\"test\"}".getBytes(StandardCharsets.UTF_8));
+    when(transformService.transform(eq(TransformFrom.xsd), eq(TransformTo.xsd),
+        org.mockito.ArgumentMatchers.any()))
+        .thenReturn("<xs:schema/>".getBytes(StandardCharsets.UTF_8));
+
+    TransformController controller = new TransformController();
+    controller.transformService = transformService;
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
+
+    MockMultipartFile xsdInput = new MockMultipartFile(
+        "file", "model.xsd", MediaType.APPLICATION_XML_VALUE, "<schema/>".getBytes());
+    MockMultipartFile zipInput = new MockMultipartFile(
+        "file", "model.zip", "application/zip", "ZIP".getBytes());
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(xsdInput)
+            .param("from", "xsd")
+            .param("to", "rdf"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
+        .andExpect(header().string("Content-Disposition", containsString("model.ttl")));
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(xsdInput)
+            .param("from", "xsd")
+            .param("to", "json_schema"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(header().string("Content-Disposition", containsString("model.schema.json")));
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(xsdInput)
+            .param("from", "xsd")
+            .param("to", "xsd"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_XML))
+        .andExpect(header().string("Content-Disposition", containsString("model.xsd")));
+
+    mockMvc.perform(multipart("/transforms/models")
+            .file(zipInput)
+            .param("from", "xsd")
+            .param("to", "xsd"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.valueOf("application/zip")))
+        .andExpect(header().string("Content-Disposition", containsString("model.zip")));
+  }
+
+  /**
    * Verifies that the required multipart file is enforced by request binding.
    */
   @Test

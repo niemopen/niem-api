@@ -296,6 +296,10 @@ public class NdrValidationService {
             file.getName(), ndrKey, document, xpath);
         tests.addAll(ndrResults);
       }
+      catch (Exception exception) {
+        this.failTest(tests, test, file,
+            "Unable to run NDR validation for schema.", exception);
+      }
       finally {
         FileUtils.deleteTempFileQuietly(tempResultsFiles.toPath());
       }
@@ -314,13 +318,27 @@ public class NdrValidationService {
    * @param exception parsing failure to expose as a diagnostic
    */
   private void failTest(List<Test> tests, Test test, File file, Exception exception) {
-    String message = "Unable to parse XML schema for NDR validation.";
+    this.failTest(tests, test, file, "Unable to parse XML schema for NDR validation.", exception);
+  }
+
+  /**
+   * Records an NDR processing failure without aborting validation for the remaining files.
+   *
+   * @param tests validation tests being accumulated
+   * @param test test associated with the schema
+   * @param file schema that could not be processed
+   * @param message bounded client-facing failure message
+   * @param exception processing failure to expose as a diagnostic
+   */
+  private void failTest(List<Test> tests, Test test, File file, String message,
+      Exception exception) {
     TestResult result = new TestResult(test.id);
     result.status = Status.error;
     result.message = message;
     result.comment = exception.getLocalizedMessage() == null
         ? "" : exception.getLocalizedMessage();
     result.location = file.getName();
+    test.category = "validation";
     test.severity = Severity.error;
     test.status = Status.error;
     test.results.add(result);

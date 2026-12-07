@@ -60,6 +60,6 @@ java net.sf.saxon.Transform -s:source -xsl:stylesheet -o:output
 
 ## Validation Evidence And Limits
 
-Focused Java and HTTP tests cover CMF, XML, XSD, message-catalog, NDR, invalid-input, JSON, and CSV behavior to varying degrees. Deterministic comparisons and malformed-input assertions remain incomplete where the contract is not settled.
+Focused Java and HTTP tests cover CMF, XML, XSD, message-catalog, NDR, invalid-input, JSON, and CSV behavior to varying degrees. SAX diagnostics preserve the original validation error even when a parser supplies no system ID. Deterministic catalog target resolution and broader malformed-input assertions remain incomplete where the contract is not settled.
 
 Uploaded files and XML resources are untrusted input. Validation must preserve path safety, temporary-file cleanup, archive limits, and external-resource restrictions described in [Resource And Upload Safety](resource-and-upload-safety.md).

@@ -120,11 +120,17 @@ public class XmlErrorHandler implements ErrorHandler {
 
     try {
       String systemId = exception.getSystemId();
-      String relativePath = XmlValidationUtils.getRelativePath(systemId);
-      result.location = relativePath;
+      if (systemId == null || systemId.isBlank()) {
+        result.location = "";
+      }
+      else {
+        String relativePath = XmlValidationUtils.getRelativePath(systemId);
+        result.location = relativePath;
+      }
     }
     catch (IOException ioException) {
-      result.location = exception.getSystemId().replaceFirst("file:/", "");
+      String systemId = exception.getSystemId();
+      result.location = systemId == null ? "" : systemId.replaceFirst("file:/", "");
     }
 
     XmlNodeMap nodeMap = this.fileMap.get(result.location);

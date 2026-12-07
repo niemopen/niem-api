@@ -1,0 +1,39 @@
+
+package gov.niem.tools.api.validation.xml;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.xml.sax.SAXParseException;
+
+/**
+ * Verifies that malformed parser diagnostics remain reportable when no system ID is supplied.
+ */
+public class XmlErrorHandlerTest {
+
+  /**
+   * Records an error without throwing a secondary null-system-ID exception.
+   */
+  @org.junit.jupiter.api.Test
+  public void handlesMissingSystemId() throws Exception {
+    Path xmlPath = Files.createTempFile("validation-error-handler-", ".xml");
+    try {
+      Files.writeString(xmlPath, "<root/>\n");
+      gov.niem.tools.api.validation.Test test =
+          new gov.niem.tools.api.validation.Test("validate-xml");
+      XmlErrorHandler handler = new XmlErrorHandler(new File[] {xmlPath.toFile()},
+          new XmlNodeMap(), test);
+
+      handler.error(new SAXParseException("malformed input", null, null, 1, 1));
+
+      gov.niem.tools.api.validation.TestResult result = test.results.get(0);
+      assertEquals("", result.location);
+      assertEquals(gov.niem.tools.api.validation.TestResult.Status.error, result.status);
+    }
+    finally {
+      Files.deleteIfExists(xmlPath);
+    }
+  }
+}

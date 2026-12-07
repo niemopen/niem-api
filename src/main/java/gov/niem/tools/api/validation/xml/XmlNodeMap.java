@@ -2,8 +2,8 @@ package gov.niem.tools.api.validation.xml;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileReader;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,29 +27,29 @@ public class XmlNodeMap {
    * Process the given XML file to add entries to the map object for line numbers
    * and XML nodes (element names and style "element").
    */
-  public void load(File file) throws FileNotFoundException {
+  public void load(File file) throws IOException {
 
-    BufferedReader bufferedReader = new BufferedReader(new FileReader(file));
-    LineIterator lineIterator = IOUtils.lineIterator(bufferedReader);
+    try (BufferedReader bufferedReader = new BufferedReader(new FileReader(file))) {
+      LineIterator lineIterator = IOUtils.lineIterator(bufferedReader);
 
-    int currentLineNumber;
+      int currentLineNumber;
 
-    for (int fileLineNumber = 0; lineIterator.hasNext(); fileLineNumber++) {
-      // Adjust for line numbering starting at 0.
-      currentLineNumber = fileLineNumber + 1;
+      for (int fileLineNumber = 0; lineIterator.hasNext(); fileLineNumber++) {
+        // Adjust for line numbering starting at 0.
+        currentLineNumber = fileLineNumber + 1;
 
-      String lineText = (String) lineIterator.next();
-      Matcher matcher = pattern.matcher(lineText);
+        String lineText = (String) lineIterator.next();
+        Matcher matcher = pattern.matcher(lineText);
 
-      if (matcher.find()) {
-        XmlNode node = new XmlNode("element", matcher.group(1));
-        if (!node.name.equals("")) {
-          // Put tag in hashmap if not a closing tag
-          log.debug("{} {} {}", file.getName(), Integer.toString(currentLineNumber), node);
-          this.map.put(currentLineNumber, node);
+        if (matcher.find()) {
+          XmlNode node = new XmlNode("element", matcher.group(1));
+          if (!node.name.equals("")) {
+            // Put tag in hashmap if not a closing tag
+            log.debug("{} {} {}", file.getName(), Integer.toString(currentLineNumber), node);
+            this.map.put(currentLineNumber, node);
+          }
         }
       }
-
     }
 
   }

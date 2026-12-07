@@ -4,9 +4,12 @@ import gov.niem.tools.api.TestUtils;
 import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
@@ -135,6 +138,27 @@ public class XmlValidationServiceTest {
 
     this.testXmlValidation(xmlFile, xsdFile, 3, 1);
 
+  }
+
+  /**
+   * Rejects a document type declaration before external entities can be resolved.
+   */
+  @Test
+  public void rejectsExternalEntityDeclarations() throws Exception {
+    Path xmlPath = Files.createTempFile("validation-xxe-", ".xml");
+    Path secretPath = Files.createTempFile("validation-secret-", ".txt");
+    try {
+      Files.writeString(secretPath, "secret");
+      Files.writeString(xmlPath, "<!DOCTYPE root [<!ENTITY secret SYSTEM '"
+          + secretPath.toUri() + "'>]><root>&secret;</root>");
+
+      assertThrows(org.xml.sax.SAXParseException.class,
+          () -> gov.niem.tools.api.validation.ValidationUtils.getDocument(xmlPath.toFile()));
+    }
+    finally {
+      Files.deleteIfExists(xmlPath);
+      Files.deleteIfExists(secretPath);
+    }
   }
 
   private gov.niem.tools.api.validation.Test[] testXmlValidation(File xmlFile, File xsdFile,

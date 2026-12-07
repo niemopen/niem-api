@@ -5,13 +5,15 @@ import gov.niem.tools.api.validation.xml.XmlValidationUtils;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
+import java.net.URI;
 import java.nio.file.Path;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.SchemaFactory;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpressionException;
@@ -23,6 +25,8 @@ import org.springframework.util.xml.SimpleNamespaceContext;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.w3c.dom.ls.LSException;
+import org.w3c.dom.ls.LSResourceResolver;
 import org.xml.sax.SAXException;
 
 /**
@@ -85,9 +89,7 @@ public class ValidationUtils {
     Source[] sources = new Source[resources.length];
 
     for (Resource resource : resources) {
-      InputStream inputStream = resource.getInputStream();
-      sources[i] = new StreamSource(inputStream);
-      sources[i++].setSystemId(resource.getURI().toString());
+      sources[i++] = new StreamSource(resource.getURI().toString());
     }
 
     return sources;
@@ -98,9 +100,95 @@ public class ValidationUtils {
    */
   public static Document getDocument(File file)
       throws ParserConfigurationException, SAXException, IOException  {
-    DocumentBuilder db = DocumentBuilderFactory.newInstance().newDocumentBuilder();
+    DocumentBuilderFactory factory = getSecureDocumentBuilderFactory();
+    DocumentBuilder db = factory.newDocumentBuilder();
     Document document = db.parse(file);
     return document;
+  }
+
+  /**
+   * Creates a namespace-aware XML parser that rejects external entity expansion and DTDs.
+   *
+   * @return securely configured document-builder factory
+   * @throws ParserConfigurationException if a required parser restriction is unavailable
+   */
+  public static DocumentBuilderFactory getSecureDocumentBuilderFactory()
+      throws ParserConfigurationException {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setNamespaceAware(true);
+    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+    factory.setXIncludeAware(false);
+    factory.setExpandEntityReferences(false);
+    return factory;
+  }
+
+  /**
+   * Creates an XML Schema factory that permits only local schema resources.
+   *
+   * @return securely configured schema factory
+   */
+  public static SchemaFactory getSecureSchemaFactory() {
+    SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+    try {
+      factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+      factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "file,jar");
+    }
+    catch (org.xml.sax.SAXNotRecognizedException | org.xml.sax.SAXNotSupportedException exception) {
+      // Older Xerces implementations do not expose the standard access properties. The resolver
+      // below provides the equivalent local-resource boundary for those implementations.
+    }
+    factory.setResourceResolver(new LocalResourceResolver());
+    return factory;
+  }
+
+  /**
+   * Allows schema imports only when their resolved resource remains local to the application or
+   * uploaded temporary directory.
+   */
+  private static class LocalResourceResolver implements LSResourceResolver {
+
+    @Override
+    public org.w3c.dom.ls.LSInput resolveResource(String type, String namespaceUri,
+        String publicId, String systemId, String baseUri) {
+      String resolvedSystemId = systemId;
+      try {
+        if (baseUri != null && systemId != null) {
+          resolvedSystemId = URI.create(baseUri).resolve(systemId).toString();
+        }
+        else if (resolvedSystemId == null) {
+          resolvedSystemId = baseUri;
+        }
+      }
+      catch (IllegalArgumentException exception) {
+        throw new LSException(LSException.PARSE_ERR,
+            "Invalid external schema resource: " + systemId);
+      }
+
+      if (resolvedSystemId == null || isLocalResource(resolvedSystemId)) {
+        return null;
+      }
+
+      throw new LSException(LSException.PARSE_ERR,
+          "External schema resource blocked: " + resolvedSystemId);
+    }
+
+    /**
+     * Determines whether a resource URI uses an allowed local scheme.
+     */
+    private boolean isLocalResource(String resource) {
+      try {
+        String scheme = URI.create(resource).getScheme();
+        return scheme == null || scheme.equalsIgnoreCase("file") || scheme.equalsIgnoreCase("jar");
+      }
+      catch (IllegalArgumentException exception) {
+        return false;
+      }
+    }
   }
 
   /**

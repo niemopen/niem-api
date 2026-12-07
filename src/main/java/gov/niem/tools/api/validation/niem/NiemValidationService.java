@@ -150,8 +150,13 @@ public class NiemValidationService {
    */
   public Test validateCmf(MultipartFile multipartFile) throws Exception {
     Path tempPath = ValidationUtils.createTempFolder();
-    File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
-    return this.validateCmf(file);
+    try {
+      File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
+      return this.validateCmf(file);
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
   }
 
   /**

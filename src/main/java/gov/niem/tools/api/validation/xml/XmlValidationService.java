@@ -8,13 +8,10 @@ import gov.niem.tools.api.validation.TestResult.Status;
 import gov.niem.tools.api.validation.ValidationUtils;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.LinkedList;
 import java.util.Locale;
-import javax.xml.XMLConstants;
 import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
@@ -32,33 +29,19 @@ import org.xml.sax.SAXException;
 @Service
 public class XmlValidationService {
 
-  private InputStream[] inputStream;
-
-  private SchemaFactory schemaFactory;
-
   /**
    * Validate the given XML schema files against the W3C XML Schema specification.
    */
   public Test validateXsd(File[] xsdFiles) throws SAXException, IOException {
 
     // Setup
-    this.schemaFactory = this.getSchemaFactory(xsdFiles);
+    SchemaFactory schemaFactory = this.getSchemaFactory(xsdFiles);
 
-    try {
-      // Creating a schema validates the converted input files
-      Source[] sources = this.convertFilesToSource(xsdFiles);
-      this.schemaFactory.newSchema(sources);
-    }
-    finally {
-      // TODO: Release file locks
-      // for (InputStream inputStream : this.inputStream) {
-      //   if (inputStream != null) {
-      //     inputStream.close();
-      //   }
-      // }
-    }
+    // Creating a schema validates the converted input files.
+    Source[] sources = this.convertFilesToSource(xsdFiles);
+    schemaFactory.newSchema(sources);
 
-    return this.endXsdTest();
+    return this.endXsdTest(schemaFactory);
   }
 
   /**
@@ -132,7 +115,7 @@ public class XmlValidationService {
   public Test validateXmlOnly(File xmlFile, Source[] xsdSources, String testId, String description)
       throws SAXException, IOException {
 
-    SchemaFactory schemaFactory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+    SchemaFactory schemaFactory = ValidationUtils.getSecureSchemaFactory();
     Schema schema = schemaFactory.newSchema(xsdSources);
 
     Test xmlTest = this.createTest(testId, description);
@@ -158,15 +141,15 @@ public class XmlValidationService {
   public Test[] validateXml(File xmlFile, File[] xsdFiles) throws SAXException, IOException {
 
     // Setup.  Start with XSD validation test.
-    this.schemaFactory = this.getSchemaFactory(xsdFiles);
-    Test xsdTest = this.getXsdTest();
+    SchemaFactory schemaFactory = this.getSchemaFactory(xsdFiles);
+    Test xsdTest = this.getXsdTest(schemaFactory);
     Source[] xsdSources = this.convertFilesToSource(xsdFiles);
 
     // Creating a schema validates the converted input files
-    Schema schema = this.schemaFactory.newSchema(xsdSources);
+    Schema schema = schemaFactory.newSchema(xsdSources);
 
     // Finalize XSD validation test
-    this.endXsdTest();
+    this.endXsdTest(schemaFactory);
 
     Test xmlTest = this.createTest("validate-xml", "Validate XML files against XML schemas");
 
@@ -298,8 +281,8 @@ public class XmlValidationService {
    * Returns a SchemaFactory with a custom error handler that catches and logs
    * all exception if possible instead of exiting on the first encountered exception.
    */
-  private SchemaFactory getSchemaFactory(File[] xsdFiles) throws IOException {
-    SchemaFactory schemaFactory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+  private SchemaFactory getSchemaFactory(File[] xsdFiles) throws IOException, SAXException {
+    SchemaFactory schemaFactory = ValidationUtils.getSecureSchemaFactory();
 
     XsdNodeMap xsdNodeMap = new XsdNodeMap();
 
@@ -312,8 +295,8 @@ public class XmlValidationService {
     return schemaFactory;
   }
 
-  private XmlErrorHandler getXsdErrorHandler() {
-    return (XmlErrorHandler) this.schemaFactory.getErrorHandler();
+  private XmlErrorHandler getXsdErrorHandler(SchemaFactory schemaFactory) {
+    return (XmlErrorHandler) schemaFactory.getErrorHandler();
   }
 
   private Test createTest(String id, String description) {
@@ -331,8 +314,8 @@ public class XmlValidationService {
         "Validate XML schema files against the W3C specification");
   }
 
-  private Test getXsdTest() {
-    return this.getXsdErrorHandler().getTest();
+  private Test getXsdTest(SchemaFactory schemaFactory) {
+    return this.getXsdErrorHandler(schemaFactory).getTest();
   }
 
   /**
@@ -342,15 +325,11 @@ public class XmlValidationService {
   private Source[] convertFilesToSource(File[] xmlFiles) throws IOException {
 
     Source[] sources = new Source[xmlFiles.length];
-    this.inputStream = new InputStream[xmlFiles.length];
     int i = 0;
 
-    // Convert the input XML schema files into an array of Source objects
+    // Use file-backed sources so local imports can be resolved without retaining open streams.
     for (File xmlFile : xmlFiles) {
-      InputStream inputStream = new FileInputStream(xmlFile);
-      Source source = new StreamSource(inputStream, xmlFile.getCanonicalPath());
-      this.inputStream[i] = inputStream;
-      sources[i++] = source;
+      sources[i++] = new StreamSource(xmlFile);
     }
 
     return sources;
@@ -360,8 +339,8 @@ public class XmlValidationService {
   /**
    * Stops the test run clock and returns the test with finalized results.
    */
-  private Test endXsdTest() {
-    XmlErrorHandler xsdErrorHandler = this.getXsdErrorHandler();
+  private Test endXsdTest(SchemaFactory schemaFactory) {
+    XmlErrorHandler xsdErrorHandler = this.getXsdErrorHandler(schemaFactory);
     return xsdErrorHandler.endTest();
   }
 

@@ -51,6 +51,7 @@ public class NiemValidationService {
    */
   public List<Test> validateMessageSpecification(MultipartFile multipartFile) throws Exception {
 
+    ValidationUtils.requireNonEmptyUpload(multipartFile);
     List<Test> tests = new LinkedList<Test>();
 
     // Unzip message specification input
@@ -107,6 +108,7 @@ public class NiemValidationService {
    * Validate the given file against NIEM message catalog rules.
    */
   public Test validateMessageCatalog(MultipartFile multipartFile) throws Exception {
+    ValidationUtils.requireNonEmptyUpload(multipartFile);
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
@@ -152,6 +154,7 @@ public class NiemValidationService {
    * Validates the given file against the CMF schemas.
    */
   public Test validateCmf(MultipartFile multipartFile) throws Exception {
+    ValidationUtils.requireNonEmptyUpload(multipartFile);
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
@@ -253,6 +256,7 @@ public class NiemValidationService {
    * result under that test.
    */
   public List<Test> validateXsdWithNdr(MultipartFile multipartFile) throws Exception {
+    ValidationUtils.requireNonEmptyUpload(multipartFile);
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File inputFile = FileUtils.saveFile(multipartFile, tempPath).toFile();
@@ -262,7 +266,12 @@ public class NiemValidationService {
 
       if (extension.equals("zip")) {
         // Process zip file
-        ZipUtils.unzip(inputFile.toPath(), tempPath);
+        try {
+          ZipUtils.unzip(inputFile.toPath(), tempPath);
+        }
+        catch (net.lingala.zip4j.exception.ZipException exception) {
+          throw new BadRequestException("Unable to parse ZIP archive: " + exception.getMessage());
+        }
         List<Path> paths = FileUtils.getFilePathsFromDirWithExtension(tempPath, ".xsd");
         files = paths.stream().map(Path::toFile).toList();
       }
@@ -308,7 +317,12 @@ public class NiemValidationService {
    */
   private List<File> loadFiles(Path path, MultipartFile multipartFile) throws Exception {
     File inputFile = FileUtils.saveFile(multipartFile, path).toFile();
-    ZipUtils.unzip(inputFile.toPath(), path);
+    try {
+      ZipUtils.unzip(inputFile.toPath(), path);
+    }
+    catch (net.lingala.zip4j.exception.ZipException exception) {
+      throw new BadRequestException("Unable to parse ZIP archive: " + exception.getMessage());
+    }
 
     List<Path> paths = FileUtils.getFilePathsFromDir(path);
     List<File> files = paths.stream().map(Path::toFile).toList();

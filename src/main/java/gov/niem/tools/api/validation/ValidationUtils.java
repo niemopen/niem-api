@@ -1,5 +1,6 @@
 package gov.niem.tools.api.validation;
 
+import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.validation.xml.XmlValidationUtils;
 
@@ -26,6 +27,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.util.xml.SimpleNamespaceContext;
+import org.springframework.web.multipart.MultipartFile;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -43,6 +45,19 @@ public class ValidationUtils {
 
   public static Path createTempFolder() throws IOException {
     return FileUtils.createTempDir(XmlValidationUtils.TEMP_DIR_PREFIX);
+  }
+
+  /**
+   * Rejects a missing or empty multipart upload before a parser or archive reader is invoked.
+   *
+   * @param multipartFile uploaded file to inspect
+   * @throws BadRequestException when no content was uploaded
+   */
+  public static void requireNonEmptyUpload(MultipartFile multipartFile)
+      throws BadRequestException {
+    if (multipartFile == null || multipartFile.isEmpty() || multipartFile.getSize() == 0) {
+      throw new BadRequestException("Uploaded file must not be empty.");
+    }
   }
 
   /**

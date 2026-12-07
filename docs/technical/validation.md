@@ -25,6 +25,8 @@ resources. Multipart validation accepts only the documented XSD and ZIP formats;
 contain at least one XSD schema. Temporary upload, extraction, stylesheet, and SVRL resources are
 removed on completion or failure.
 
+All supported multipart validation routes reject missing or empty uploads with a client error. Malformed ZIP uploads are also reported as client errors rather than leaking archive-parser exceptions.
+
 ## NDR Validation
 
 `NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and 6.0 REF/EXT targets plus NDR 6.0 MSG/SUB targets.

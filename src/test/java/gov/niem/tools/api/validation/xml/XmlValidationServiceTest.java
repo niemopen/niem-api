@@ -178,6 +178,32 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Rejects empty XSD uploads before temporary files or parsers are used.
+   */
+  @Test
+  public void rejectsEmptyXsdUpload() {
+    MockMultipartFile input = new MockMultipartFile("file", "schema.xsd", "application/xml",
+        new byte[0]);
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> xmlValidationService.validateXsd(input));
+    assertEquals("Uploaded file must not be empty.", exception.getReason());
+  }
+
+  /**
+   * Reports malformed ZIP uploads as client input errors instead of parser exceptions.
+   */
+  @Test
+  public void rejectsMalformedXsdZipUpload() {
+    MockMultipartFile input = new MockMultipartFile("file", "schemas.zip", "application/zip",
+        "not a ZIP archive".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> xmlValidationService.validateXsd(input));
+    org.junit.jupiter.api.Assertions.assertTrue(exception.getReason().contains("ZIP archive"));
+  }
+
+  /**
    * Rejects ZIP uploads that contain no schemas instead of invoking schema compilation with an
    * empty source set.
    */

@@ -18,6 +18,7 @@ import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 import lombok.extern.log4j.Log4j2;
+import net.lingala.zip4j.exception.ZipException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.xml.sax.SAXException;
@@ -48,6 +49,7 @@ public class XmlValidationService {
    * Runs XML schema validation on a single XSD file or a zip file of XSDs.
    */
   public Test validateXsd(MultipartFile multipartFile) throws Exception {
+    ValidationUtils.requireNonEmptyUpload(multipartFile);
     Path tempFolder = ValidationUtils.createTempFolder();
     try {
       File inputFile = FileUtils.saveFile(multipartFile, tempFolder).toFile();
@@ -78,7 +80,12 @@ public class XmlValidationService {
     // Unzip the file to a temporary folder
     Path tempPath = ValidationUtils.createTempFolder();
     try {
-      ZipUtils.unzip(zipFile.toPath(), tempPath);
+      try {
+        ZipUtils.unzip(zipFile.toPath(), tempPath);
+      }
+      catch (ZipException exception) {
+        throw new BadRequestException("Unable to parse ZIP archive: " + exception.getMessage());
+      }
 
       // Get each .xsd file
       File[] files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
@@ -194,6 +201,8 @@ public class XmlValidationService {
    */
   public Test[] validateXml(MultipartFile multipartXmlFile, MultipartFile multipartXsdFile)
       throws Exception {
+    ValidationUtils.requireNonEmptyUpload(multipartXmlFile);
+    ValidationUtils.requireNonEmptyUpload(multipartXsdFile);
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File xmlFile = FileUtils.saveFile(multipartXmlFile, tempPath).toFile();
@@ -208,7 +217,12 @@ public class XmlValidationService {
       }
       else if (extension.equals("zip")) {
         // XSD input was a zip file with multiple .xsd files
-        ZipUtils.unzip(xsdFile.toPath(), tempPath);
+        try {
+          ZipUtils.unzip(xsdFile.toPath(), tempPath);
+        }
+        catch (ZipException exception) {
+          throw new BadRequestException("Unable to parse ZIP archive: " + exception.getMessage());
+        }
         files = FileUtils.getFileArrayFromDirWithExtension(tempPath, ".xsd");
       }
       else {
@@ -231,6 +245,7 @@ public class XmlValidationService {
    * Validate the given XML file with the OASIS schema for XML catalogs.
    */
   public Test validateXmlCatalog(MultipartFile xml) throws Exception {
+    ValidationUtils.requireNonEmptyUpload(xml);
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File xmlFile = FileUtils.saveFile(xml, tempPath).toFile();

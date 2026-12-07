@@ -27,6 +27,8 @@ removed on completion or failure.
 
 All supported multipart validation routes reject missing or empty uploads with a client error. Malformed ZIP uploads are also reported as client errors rather than leaking archive-parser exceptions.
 
+XML validation permits standard catalog DOCTYPE declarations without resolving their external DTDs. External entity and external-resource access remains disabled.
+
 ## NDR Validation
 
 `NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and 6.0 REF/EXT targets plus NDR 6.0 MSG/SUB targets.
@@ -62,6 +64,6 @@ java net.sf.saxon.Transform -s:source -xsl:stylesheet -o:output
 
 ## Validation Evidence And Limits
 
-Focused Java and HTTP tests cover CMF, XML, XSD, message-catalog, NDR, invalid-input, JSON, and CSV behavior to varying degrees. SAX diagnostics preserve the original validation error even when a parser supplies no system ID. Deterministic catalog target resolution and broader malformed-input assertions remain incomplete where the contract is not settled.
+Focused Java and HTTP tests cover CMF, XML, XSD, message-catalog, NDR, invalid-input, JSON, and CSV behavior to varying degrees. SAX diagnostics preserve the original validation error even when a parser supplies no system ID. Catalog target resolution remains incomplete because the current route validates catalog structure without resolving referenced artifacts.
 
 Uploaded files and XML resources are untrusted input. Validation must preserve path safety, temporary-file cleanup, archive limits, and external-resource restrictions described in [Resource And Upload Safety](resource-and-upload-safety.md).

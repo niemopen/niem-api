@@ -204,6 +204,19 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Verifies that the bundled valid XML catalog remains structurally valid.
+   */
+  @Test
+  public void acceptsValidXmlCatalog() throws Exception {
+    File catalog = TestUtils.getResourcesFile(
+        "validation/xml/xml-catalog/xml-catalog-valid.xml");
+
+    gov.niem.tools.api.validation.Test test = xmlValidationService.validateXmlCatalog(catalog);
+
+    assertEquals(0, test.countErrors());
+  }
+
+  /**
    * Rejects ZIP uploads that contain no schemas instead of invoking schema compilation with an
    * empty source set.
    */

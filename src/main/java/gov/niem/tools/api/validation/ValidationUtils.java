@@ -7,6 +7,7 @@ import gov.niem.tools.api.validation.xml.XmlValidationUtils;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,7 +17,9 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.parsers.SAXParserFactory;
 import javax.xml.transform.Source;
+import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.xpath.XPath;
@@ -33,7 +36,9 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.w3c.dom.ls.LSException;
 import org.w3c.dom.ls.LSResourceResolver;
+import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.XMLReader;
 
 /**
  * Utility functions supporting validation.
@@ -140,6 +145,41 @@ public class ValidationUtils {
     DocumentBuilder db = factory.newDocumentBuilder();
     Document document = db.parse(file);
     return document;
+  }
+
+  /**
+   * Creates a secure SAX-backed source for XML validation.
+   *
+   * <p>The reader permits a document type declaration so standards-based XML catalogs remain
+   * valid, but resolves every external entity and external subset to an empty local source. This
+   * prevents network and filesystem access while preserving the input document's normal XML
+   * validation behavior.
+   *
+   * @param file XML file to read
+   * @return secure SAX source backed by the given file
+   * @throws SAXException when the secure SAX reader cannot be configured
+   */
+  public static Source getSecureXmlSource(File file) throws SAXException {
+    try {
+      SAXParserFactory factory = SAXParserFactory.newInstance();
+      factory.setNamespaceAware(true);
+      factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+      factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+      factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+
+      XMLReader reader = factory.newSAXParser().getXMLReader();
+      reader.setEntityResolver((publicId, systemId) ->
+          new InputSource(new StringReader("")));
+
+      InputSource input = new InputSource(file.toURI().toString());
+      SAXSource source = new SAXSource(reader, input);
+      source.setSystemId(file.toURI().toString());
+      return source;
+    }
+    catch (ParserConfigurationException exception) {
+      throw new SAXException("Unable to configure secure XML validation", exception);
+    }
   }
 
   /**

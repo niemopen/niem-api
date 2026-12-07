@@ -141,7 +141,7 @@ public class XmlValidationService {
     validator.setErrorHandler(xmlErrorHandler);
 
     // Prepare the XML input files and validate
-    Source xmlSource = new StreamSource(xmlFile);
+    Source xmlSource = ValidationUtils.getSecureXmlSource(xmlFile);
     validator.validate(xmlSource);
 
     this.endXmlTest(xmlErrorHandler);
@@ -189,7 +189,7 @@ public class XmlValidationService {
     validator.setErrorHandler(xmlErrorHandler);
 
     // Prepare the XML input files and validate
-    Source xmlSource = new StreamSource(xmlFile);
+    Source xmlSource = ValidationUtils.getSecureXmlSource(xmlFile);
     validator.validate(xmlSource);
 
     this.endXmlTest(xmlErrorHandler);

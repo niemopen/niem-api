@@ -56,10 +56,22 @@ public class XmlValidationService {
       String extension = FileUtils.getFileExtension(multipartFile);
       if (extension.equals("xsd")) {
         File[] files = {inputFile};
-        return this.validateXsd(files);
+        try {
+          return this.validateXsd(files);
+        }
+        catch (SAXException exception) {
+          throw new BadRequestException("Unable to parse XML schema: "
+              + exception.getMessage());
+        }
       }
       else if (extension.equals("zip")) {
-        return this.validateXsdZip(inputFile);
+        try {
+          return this.validateXsdZip(inputFile);
+        }
+        catch (SAXException exception) {
+          throw new BadRequestException("Unable to parse XML schema: "
+              + exception.getMessage());
+        }
       }
       else {
         throw new BadRequestException("A zip file or a XSD file is required.");
@@ -233,7 +245,13 @@ public class XmlValidationService {
         throw new BadRequestException("ZIP archive contains no XSD schemas");
       }
 
-      return this.validateXml(xmlFile, files);
+      try {
+        return this.validateXml(xmlFile, files);
+      }
+      catch (SAXException exception) {
+        throw new BadRequestException("Unable to parse XML or XML schema input: "
+            + exception.getMessage());
+      }
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);
@@ -249,7 +267,13 @@ public class XmlValidationService {
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File xmlFile = FileUtils.saveFile(xml, tempPath).toFile();
-      return this.validateXmlCatalog(xmlFile);
+      try {
+        return this.validateXmlCatalog(xmlFile);
+      }
+      catch (SAXException exception) {
+        throw new BadRequestException("Unable to parse XML catalog: "
+            + exception.getMessage());
+      }
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);

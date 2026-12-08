@@ -178,6 +178,37 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Reports malformed XSD syntax as a client input error.
+   */
+  @Test
+  public void rejectsMalformedXsdUpload() {
+    MockMultipartFile input = new MockMultipartFile("file", "schema.xsd", "application/xml",
+        "<xs:schema".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> xmlValidationService.validateXsd(input));
+    org.junit.jupiter.api.Assertions.assertTrue(exception.getReason().contains("XML schema"));
+  }
+
+  /**
+   * Reports malformed XML instance syntax as a client input error.
+   */
+  @Test
+  public void rejectsMalformedXmlUpload() {
+    MockMultipartFile xml = new MockMultipartFile("xml", "person.xml", "application/xml",
+        "<person>".getBytes());
+    MockMultipartFile xsd = new MockMultipartFile("xsd", "person.xsd", "application/xml",
+        ("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+            + "<xs:element name=\"person\"/>"
+            + "</xs:schema>").getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> xmlValidationService.validateXml(xml, xsd));
+    org.junit.jupiter.api.Assertions.assertTrue(
+        exception.getReason().contains("XML or XML schema input"));
+  }
+
+  /**
    * Rejects empty XSD uploads before temporary files or parsers are used.
    */
   @Test

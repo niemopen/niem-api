@@ -115,7 +115,13 @@ public class NiemValidationService {
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
-      return this.validateMessageCatalog(file);
+      try {
+        return this.validateMessageCatalog(file);
+      }
+      catch (SAXException exception) {
+        throw new BadRequestException("Unable to parse message catalog: "
+            + exception.getMessage());
+      }
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);
@@ -161,7 +167,13 @@ public class NiemValidationService {
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File file = FileUtils.saveFile(multipartFile, tempPath).toFile();
-      return this.validateCmf(file);
+      try {
+        return this.validateCmf(file);
+      }
+      catch (SAXException exception) {
+        throw new BadRequestException("Unable to parse CMF XML: "
+            + exception.getMessage());
+      }
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);

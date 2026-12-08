@@ -23,7 +23,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
@@ -384,17 +384,17 @@ public class NdrValidationService {
         }
 
         // Rule ID
-        line = reader.readLine();
+        line = this.readRequiredLine(reader, "rule identifier");
 
         if (line.contains("line=")) {
-          line = reader.readLine();
+          line = this.readRequiredLine(reader, "rule identifier");
         }
 
-        String ruleId = line.split("=")[1].replaceAll("\"", "");
+        String ruleId = this.getRequiredAttribute(line, "id", "rule identifier");
 
         // Rule title
-        line = reader.readLine();
-        final String ruleTitle = line.split("\"")[1];
+        line = this.readRequiredLine(reader, "rule title");
+        final String ruleTitle = this.getRequiredAttribute(line, "name", "rule title");
 
         // Handle 6.0 rule number mapping (first entry)
         String[] updatedRuleNumbers = null;
@@ -448,10 +448,10 @@ public class NdrValidationService {
             result.status = Status.error;
             test.severity = Severity.error;
 
-            line = reader.readLine();
+            line = this.readRequiredLine(reader, "failed assertion location");
             expression = line;
 
-            line = reader.readLine();
+            line = this.readRequiredLine(reader, "failed assertion message");
             String message = line;
 
             result.message = message.replace("      <svrl:text>", "").replace("</svrl:text>", "");
@@ -461,15 +461,15 @@ public class NdrValidationService {
           }
           else if (line.startsWith("   <svrl:successful-report")) {
             // Report warning
-            line = reader.readLine();
+            line = this.readRequiredLine(reader, "successful report role");
             // String role = line;
 
             // Get xpath to component
-            line = reader.readLine();
+            line = this.readRequiredLine(reader, "successful report location");
             expression = line;
 
             // Get rule description
-            line = reader.readLine();
+            line = this.readRequiredLine(reader, "successful report message");
             String comment = line;
 
             result.status = Status.warning;
@@ -490,11 +490,15 @@ public class NdrValidationService {
               String[] remainingRuleNumbers = Arrays.copyOfRange(updatedRuleNumbers,
                   1, updatedRuleNumbers.length);
               result.comment += String.format(" Also see NDR 6.0 rule(s) %s",
-                  remainingRuleNumbers.toString());
+                  String.join(", ", remainingRuleNumbers));
             }
           }
 
           line = reader.readLine();
+        }
+
+        if (test.results.isEmpty()) {
+          NdrValidationService.addPassedResult(test, filename);
         }
 
         // if (test.countErrors() > 0 || test.countWarnings() > 0) {
@@ -513,6 +517,63 @@ public class NdrValidationService {
   }
 
   /**
+   * Reads one required line from a generated SVRL document.
+   *
+   * @param reader SVRL reader
+   * @param description expected content description
+   * @return next line
+   * @throws IOException when the generated result is truncated
+   */
+  private String readRequiredLine(BufferedReader reader, String description) throws IOException {
+    String line = reader.readLine();
+    if (line == null) {
+      throw new IOException("Malformed SVRL output: missing " + description);
+    }
+    return line;
+  }
+
+  /**
+   * Extracts a required attribute from one generated SVRL line.
+   *
+   * @param line SVRL line containing the attribute
+   * @param attribute attribute name
+   * @param description expected content description
+   * @return attribute value
+   * @throws IOException when the attribute is absent
+   */
+  private String getRequiredAttribute(String line, String attribute, String description)
+      throws IOException {
+    Pattern pattern = Pattern.compile("\\b" + Pattern.quote(attribute) + "=\"([^\"]*)\"");
+    Matcher matcher = pattern.matcher(line);
+    if (!matcher.find()) {
+      throw new IOException("Malformed SVRL output: missing " + description);
+    }
+    return matcher.group(1);
+  }
+
+  /**
+   * Adds the standard successful result for an NDR rule with no findings.
+   *
+   * @param test rule test that completed without findings
+   * @param filename schema filename used as the result location
+   */
+  static void addPassedResult(Test test, String filename) {
+    if (test.results == null) {
+      test.results = new LinkedList<>();
+    }
+    TestResult result = new TestResult(test.id);
+    result.status = Status.passed;
+    result.location = filename;
+    result.entity = "";
+    result.entityCategory = "";
+    result.message = "";
+    result.comment = "";
+    test.results.add(result);
+    test.status = Status.passed;
+    test.severity = Severity.info;
+  }
+
+  /**
    * TODO: Still using NDR 5.0 Schematron rules with updated NDR 6.0 rule numbers.
    * Some rules map 1 or many to many.  Need to combined results for those cases
    * where multiple rules map to one NDR 6.0 rule.
@@ -520,7 +581,7 @@ public class NdrValidationService {
   private List<Test> processNdr6Results(List<Test> tests) {
 
     List<String> testIdList = tests.stream().map(Test::getId).toList();
-    Set<String> testIdSet = new HashSet<>(testIdList);
+    Set<String> testIdSet = new LinkedHashSet<>(testIdList);
     List<Test> mergedTests = new LinkedList<>();
 
     for (String testId : testIdSet) {
@@ -538,6 +599,7 @@ public class NdrValidationService {
         for (Test currentTest : filteredTests) {
           testResults.addAll(currentTest.getResults());
         }
+        ranTest.get().results = testResults;
         mergedTests.add(ranTest.get());
       }
 

@@ -75,7 +75,14 @@ public class NiemValidationService {
 
       // Validate message catalog
       if (catalogSelection.error() == null) {
-        this.testMessageCatalogValidation(tests, catalogSelection.file());
+        try {
+          this.testMessageCatalogValidation(tests, catalogSelection.file());
+        }
+        catch (SAXException exception) {
+          this.failTest(tests, MESSAGE_CATALOG_TEST_ID, MESSAGE_CATALOG_DESCRIPTION,
+              Status.error, "Unable to parse message catalog.",
+              exception.getLocalizedMessage());
+        }
       }
       else {
         this.failTest(tests, MESSAGE_CATALOG_TEST_ID, MESSAGE_CATALOG_DESCRIPTION,
@@ -257,11 +264,18 @@ public class NiemValidationService {
    * Creates a test to record the outcome of the validation of a XML catalog and adds it
    * to the given list of tests.
    */
-  private void testXmlCatalogsValidation(List<Test> tests, List<File> files) throws Exception {
+  void testXmlCatalogsValidation(List<Test> tests, List<File> files) throws Exception {
     List<File> catalogFiles = this.findFilenameList(files, "xml-catalog.xml");
     for (File catalogFile : catalogFiles) {
-      Test test = xmlValidationService.validateXmlCatalog(catalogFile);
-      tests.add(test);
+      try {
+        Test test = xmlValidationService.validateXmlCatalog(catalogFile);
+        tests.add(test);
+      }
+      catch (SAXException exception) {
+        this.failTest(tests, "validate-xml-catalog",
+            "Validate an XML catalog file against the OASIS specification", Status.error,
+            "Unable to parse XML catalog.", exception.getLocalizedMessage());
+      }
     }
   }
 

@@ -14,9 +14,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -296,7 +298,7 @@ public class ValidationController {
   private Object handleResults(TestReport testReport, ResultsFormat mediaType,
       MultipartFile file) throws Exception {
 
-    this.normalizeResults(testReport);
+    ValidationController.normalizeResults(testReport);
     testReport.setDefaultComment();
 
     if (mediaType.equals(ResultsFormat.csv)) {
@@ -320,9 +322,28 @@ public class ValidationController {
       return;
     }
 
-    Set<Test> testSet = new LinkedHashSet<>(testReport.tests);
-    List<Test> testList = new LinkedList<>(testSet);
-    testList.removeIf(test -> test == null);
+    Map<String, Test> testsById = new LinkedHashMap<>();
+    for (Test test : testReport.tests) {
+      if (test == null) {
+        continue;
+      }
+      String testId = test.id;
+      Test existingTest = testsById.get(testId);
+      if (existingTest == null) {
+        testsById.put(testId, test);
+      }
+      else {
+        if (existingTest.results == null) {
+          existingTest.results = new LinkedList<>();
+        }
+        if (test.results != null) {
+          existingTest.results.addAll(test.results);
+        }
+        mergeTestMetadata(existingTest, test);
+      }
+    }
+
+    List<Test> testList = new LinkedList<>(testsById.values());
     Collections.sort(testList,
         Comparator.comparing(Test::getId, Comparator.nullsFirst(String::compareTo)));
     testReport.tests = testList;
@@ -336,6 +357,58 @@ public class ValidationController {
       testResultSet.remove(null);
       test.results = new LinkedList<>(testResultSet);
     }
+  }
+
+  /**
+   * Retains the strongest execution outcome when tests with the same ID are merged.
+   *
+   * @param target test retained in the normalized report
+   * @param source duplicate test whose metadata is being merged
+   */
+  private static void mergeTestMetadata(Test target, Test source) {
+    target.ran = target.ran || source.ran;
+    if (statusRank(source.status) > statusRank(target.status)) {
+      target.status = source.status;
+    }
+    if (severityRank(source.severity) > severityRank(target.severity)) {
+      target.severity = source.severity;
+    }
+  }
+
+  /**
+   * Returns the report precedence of a result status.
+   *
+   * @param status result status
+   * @return precedence value, with errors ranked highest
+   */
+  private static int statusRank(TestResult.Status status) {
+    if (status == null) {
+      return 0;
+    }
+    return switch (status) {
+      case error -> 4;
+      case warning -> 3;
+      case info -> 2;
+      case passed -> 1;
+      case unset -> 0;
+    };
+  }
+
+  /**
+   * Returns the report precedence of a test severity.
+   *
+   * @param severity test severity
+   * @return precedence value, with errors ranked highest
+   */
+  private static int severityRank(Test.Severity severity) {
+    if (severity == null) {
+      return 0;
+    }
+    return switch (severity) {
+      case error -> 3;
+      case warning -> 2;
+      case info -> 1;
+    };
   }
 
 }

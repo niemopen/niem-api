@@ -46,4 +46,19 @@ public class TestReportTest {
     assertEquals(1, report.getPassed());
     assertEquals(2, report.getTestResults().size());
   }
+
+  /**
+   * Keeps per-test counters safe when a validator has not initialized its result list.
+   */
+  @Test
+  public void countsPartiallyInitializedTestResultsSafely() {
+    gov.niem.tools.api.validation.Test test =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+    test.results = null;
+
+    assertEquals(0, test.countErrors());
+    assertEquals(0, test.countWarnings());
+    assertEquals(0, test.countInfo());
+    assertEquals(0, test.countPassed());
+  }
 }

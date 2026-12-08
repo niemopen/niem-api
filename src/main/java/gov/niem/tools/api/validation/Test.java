@@ -112,9 +112,12 @@ public class Test {
   }
 
   private long getCount(Status status) {
+    if (this.results == null) {
+      return 0;
+    }
     return this.results
     .stream()
-    .filter(result -> result.status.equals(status))
+    .filter(result -> result != null && result.status == status)
     .count() + 0;
   }
 

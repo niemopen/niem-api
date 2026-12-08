@@ -315,13 +315,25 @@ public class ValidationController {
    * @param testReport report to normalize in place
    */
   static void normalizeResults(TestReport testReport) {
+    if (testReport.tests == null) {
+      testReport.tests = new LinkedList<>();
+      return;
+    }
+
     Set<Test> testSet = new LinkedHashSet<>(testReport.tests);
     List<Test> testList = new LinkedList<>(testSet);
-    Collections.sort(testList, Comparator.comparing(Test::getId));
+    testList.removeIf(test -> test == null);
+    Collections.sort(testList,
+        Comparator.comparing(Test::getId, Comparator.nullsFirst(String::compareTo)));
     testReport.tests = testList;
 
     for (Test test : testReport.tests) {
+      if (test.results == null) {
+        test.results = new LinkedList<>();
+        continue;
+      }
       Set<TestResult> testResultSet = new LinkedHashSet<>(test.results);
+      testResultSet.remove(null);
       test.results = new LinkedList<>(testResultSet);
     }
   }

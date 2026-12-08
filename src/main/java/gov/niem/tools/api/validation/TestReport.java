@@ -42,8 +42,18 @@ public class TestReport {
   @JsonIgnore
   public List<TestResult> getTestResults() {
     List<TestResult> testResults = new LinkedList<TestResult>();
+    if (this.tests == null) {
+      return testResults;
+    }
     for (Test test : this.tests) {
-      testResults.addAll(test.results);
+      if (test == null || test.results == null) {
+        continue;
+      }
+      for (TestResult testResult : test.results) {
+        if (testResult != null) {
+          testResults.add(testResult);
+        }
+      }
     }
     return testResults;
   }
@@ -70,8 +80,12 @@ public class TestReport {
   @JsonProperty("passed")
   public long getPassed() {
     long count = this.getCount(Status.passed);
+    if (this.tests == null) {
+      return count;
+    }
     count += this.tests.stream()
-        .filter(test -> test.ran == true && test.results.size() == 0)
+        .filter(test -> test != null && test.ran
+            && (test.results == null || test.results.isEmpty()))
         .count();
     return count;
   }
@@ -79,7 +93,7 @@ public class TestReport {
   private long getCount(TestResult.Status status) {
     return this.getTestResults()
     .stream()
-    .filter(testResult -> testResult.status.equals(status))
+    .filter(testResult -> testResult.status == status)
     .count() + 0;
   }
 

@@ -219,14 +219,32 @@ public class NiemValidationService {
     test.category = "validation";
     test.ran = true;
     test.status = status;
+    test.severity = this.getSeverity(status);
+    test.comments = message;
     test.results = new LinkedList<TestResult>();
     TestResult result = new TestResult(testId, description);
     result.testId = testId;
     result.status = status;
     result.message = message;
-    result.comment = comment;
+    result.comment = comment == null ? "" : comment;
     test.results.add(result);
     return test;
+  }
+
+  /**
+   * Maps a validation result status to the corresponding test severity.
+   *
+   * @param status validation result status
+   * @return matching severity, or informational severity for non-error statuses
+   */
+  private Test.Severity getSeverity(Status status) {
+    if (status == Status.error) {
+      return Test.Severity.error;
+    }
+    if (status == Status.warning) {
+      return Test.Severity.warning;
+    }
+    return Test.Severity.info;
   }
 
   private Version getVersionFromMessageCatalog(File messageCatalogFile) {

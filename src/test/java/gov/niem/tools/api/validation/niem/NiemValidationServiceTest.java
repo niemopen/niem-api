@@ -97,7 +97,29 @@ public class NiemValidationServiceTest {
 
     assertEquals(1, tests.size());
     assertEquals(TestResult.Status.error, tests.get(0).status);
+    assertEquals(gov.niem.tools.api.validation.Test.Severity.error,
+        tests.get(0).severity);
+    assertEquals("Unable to parse XML catalog.", tests.get(0).comments);
     assertTrue(tests.get(0).results.get(0).message.contains("Unable to parse XML catalog"));
+  }
+
+  /**
+   * Includes consistent severity and summary metadata for an unrecognized catalog filename.
+   */
+  @Test
+  public void reportsUnrecognizedCatalogWithFailureMetadata() throws Exception {
+    File catalog = createFile("catalog.xml");
+    Files.writeString(catalog.toPath(), "<catalog/>");
+
+    NiemValidationService service = new NiemValidationService();
+    gov.niem.tools.api.validation.Test result = service.validateMessageCatalog(catalog);
+
+    assertEquals(TestResult.Status.error, result.status);
+    assertEquals(gov.niem.tools.api.validation.Test.Severity.error, result.severity);
+    assertEquals("No message catalog with a recognized name found", result.comments);
+    assertEquals("Recognized message catalog names are mpd-catalog.xml (for version 3.0 of the "
+        + "IEPD specification) or iepd-catalog.xml (for version 5.0 of the IEPD specification)",
+        result.results.get(0).comment);
   }
 
   /**

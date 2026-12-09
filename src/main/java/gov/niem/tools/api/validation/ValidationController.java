@@ -367,12 +367,28 @@ public class ValidationController {
    */
   private static void mergeTestMetadata(Test target, Test source) {
     target.ran = target.ran || source.ran;
-    if (statusRank(source.status) > statusRank(target.status)) {
+    boolean strongerStatus = statusRank(source.status) > statusRank(target.status);
+    if (strongerStatus) {
       target.status = source.status;
     }
-    if (severityRank(source.severity) > severityRank(target.severity)) {
+    boolean strongerSeverity = severityRank(source.severity) > severityRank(target.severity);
+    if (strongerSeverity) {
       target.severity = source.severity;
     }
+    if ((strongerStatus || strongerSeverity || isBlank(target.comments))
+        && !isBlank(source.comments)) {
+      target.comments = source.comments;
+    }
+  }
+
+  /**
+   * Determines whether a report comment is absent or contains only whitespace.
+   *
+   * @param comments report summary comment
+   * @return true when the comment has no meaningful content
+   */
+  private static boolean isBlank(String comments) {
+    return comments == null || comments.isBlank();
   }
 
   /**

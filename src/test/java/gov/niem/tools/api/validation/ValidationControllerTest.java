@@ -52,6 +52,7 @@ public class ValidationControllerTest {
     firstTest.results = new LinkedList<>();
     firstTest.status = TestResult.Status.passed;
     firstTest.severity = gov.niem.tools.api.validation.Test.Severity.info;
+    firstTest.comments = "";
     TestResult firstResult = new TestResult(firstTest.id);
     firstResult.status = TestResult.Status.error;
     firstResult.message = "first finding";
@@ -63,6 +64,7 @@ public class ValidationControllerTest {
     secondTest.ran = true;
     secondTest.status = TestResult.Status.error;
     secondTest.severity = gov.niem.tools.api.validation.Test.Severity.error;
+    secondTest.comments = "Validation failed";
     TestResult secondResult = new TestResult(secondTest.id);
     secondResult.status = TestResult.Status.warning;
     secondResult.message = "second finding";
@@ -79,6 +81,7 @@ public class ValidationControllerTest {
     assertEquals(TestResult.Status.error, report.tests.get(0).status);
     assertEquals(gov.niem.tools.api.validation.Test.Severity.error,
         report.tests.get(0).severity);
+    assertEquals("Validation failed", report.tests.get(0).comments);
     org.junit.jupiter.api.Assertions.assertTrue(report.tests.get(0).ran);
     assertEquals("first finding", report.tests.get(0).results.get(0).message);
     assertEquals("second finding", report.tests.get(0).results.get(1).message);

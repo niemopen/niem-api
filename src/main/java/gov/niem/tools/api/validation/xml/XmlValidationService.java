@@ -63,6 +63,13 @@ public class XmlValidationService {
           throw new BadRequestException("Unable to parse XML schema: "
               + exception.getMessage());
         }
+        catch (BadRequestException exception) {
+          throw exception;
+        }
+        catch (Exception exception) {
+          throw new BadRequestException("Unable to validate XML schema: "
+              + exception.getMessage());
+        }
       }
       else if (extension.equals("zip")) {
         try {
@@ -70,6 +77,13 @@ public class XmlValidationService {
         }
         catch (SAXException exception) {
           throw new BadRequestException("Unable to parse XML schema: "
+              + exception.getMessage());
+        }
+        catch (BadRequestException exception) {
+          throw exception;
+        }
+        catch (Exception exception) {
+          throw new BadRequestException("Unable to validate XML schema: "
               + exception.getMessage());
         }
       }
@@ -250,6 +264,13 @@ public class XmlValidationService {
       }
       catch (SAXException exception) {
         throw new BadRequestException("Unable to parse XML or XML schema input: "
+            + exception.getMessage());
+      }
+      catch (BadRequestException exception) {
+        throw exception;
+      }
+      catch (Exception exception) {
+        throw new BadRequestException("Unable to validate XML or XML schema input: "
             + exception.getMessage());
       }
     }

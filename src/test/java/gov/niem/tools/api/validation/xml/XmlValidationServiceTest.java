@@ -191,6 +191,26 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Classifies unexpected XSD validation failures as client input errors.
+   */
+  @Test
+  public void rejectsUnexpectedXsdValidationFailure() {
+    XmlValidationService failingService = new XmlValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test validateXsd(File[] files) throws IOException {
+        throw new IOException("schema resource unavailable");
+      }
+    };
+    MockMultipartFile input = new MockMultipartFile("file", "schema.xsd", "application/xml",
+        "<xs:schema/>".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> failingService.validateXsd(input));
+    assertEquals("Unable to validate XML schema: schema resource unavailable",
+        exception.getReason());
+  }
+
+  /**
    * Reports malformed XML instance syntax as a client input error.
    */
   @Test
@@ -206,6 +226,29 @@ public class XmlValidationServiceTest {
         () -> xmlValidationService.validateXml(xml, xsd));
     org.junit.jupiter.api.Assertions.assertTrue(
         exception.getReason().contains("XML or XML schema input"));
+  }
+
+  /**
+   * Classifies unexpected XML-instance validation failures as client input errors.
+   */
+  @Test
+  public void rejectsUnexpectedXmlValidationFailure() {
+    XmlValidationService failingService = new XmlValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test[] validateXml(File xmlFile, File[] xsdFiles)
+          throws IOException {
+        throw new IOException("instance resource unavailable");
+      }
+    };
+    MockMultipartFile xml = new MockMultipartFile("xml", "person.xml", "application/xml",
+        "<person/>".getBytes());
+    MockMultipartFile xsd = new MockMultipartFile("xsd", "person.xsd", "application/xml",
+        "<xs:schema/>".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> failingService.validateXml(xml, xsd));
+    assertEquals("Unable to validate XML or XML schema input: instance resource unavailable",
+        exception.getReason());
   }
 
   /**

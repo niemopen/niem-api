@@ -29,7 +29,8 @@ public class XmlErrorHandlerTest {
       handler.error(new SAXParseException("malformed input", null, null, 1, 1));
 
       gov.niem.tools.api.validation.TestResult result = test.results.get(0);
-      assertEquals("", result.location);
+      assertEquals(XmlValidationUtils.getRelativePath(xmlPath.toFile().getCanonicalPath()),
+          result.location);
       assertEquals(gov.niem.tools.api.validation.TestResult.Status.error, result.status);
     }
     finally {

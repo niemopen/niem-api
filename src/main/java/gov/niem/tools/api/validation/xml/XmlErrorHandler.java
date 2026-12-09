@@ -121,7 +121,8 @@ public class XmlErrorHandler implements ErrorHandler {
     try {
       String systemId = exception.getSystemId();
       if (systemId == null || systemId.isBlank()) {
-        result.location = "";
+        // A single input gives us safe provenance even when the parser omits its system ID.
+        result.location = this.lastRelativePath;
       }
       else {
         String relativePath = XmlValidationUtils.getRelativePath(systemId);

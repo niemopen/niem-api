@@ -32,6 +32,7 @@ public class XmlErrorHandlerTest {
       assertEquals(XmlValidationUtils.getRelativePath(xmlPath.toFile().getCanonicalPath()),
           result.location);
       assertEquals(gov.niem.tools.api.validation.TestResult.Status.error, result.status);
+      assertEquals("", result.comment);
     }
     finally {
       Files.deleteIfExists(xmlPath);

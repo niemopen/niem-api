@@ -110,6 +110,7 @@ public class XmlErrorHandler implements ErrorHandler {
     TestResult result = new TestResult(this.test.id);
     result.status = status;
     result.message = exception.getLocalizedMessage();
+    result.comment = "";
     result.setLine(exception.getLineNumber());
     result.setColumn(exception.getColumnNumber());
     result.testId = this.test.id;

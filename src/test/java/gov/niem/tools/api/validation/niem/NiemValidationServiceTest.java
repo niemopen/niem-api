@@ -105,6 +105,35 @@ public class NiemValidationServiceTest {
   }
 
   /**
+   * Keeps non-SAX embedded catalog failures inside the composite validation report.
+   */
+  @Test
+  public void reportsUnexpectedEmbeddedCatalogFailure() throws Exception {
+    Path catalogPath = tempDir.resolve("xml-catalog.xml");
+    Files.writeString(catalogPath, "<catalog/>");
+
+    NiemValidationService service = new NiemValidationService();
+    gov.niem.tools.api.validation.xml.XmlValidationService xmlService =
+        new gov.niem.tools.api.validation.xml.XmlValidationService() {
+          @Override
+          public gov.niem.tools.api.validation.Test validateXmlCatalog(File file)
+              throws Exception {
+            throw new java.io.IOException("catalog resource unavailable");
+          }
+        };
+    service.xmlValidationService = xmlService;
+
+    List<gov.niem.tools.api.validation.Test> tests = new java.util.LinkedList<>();
+    service.testXmlCatalogsValidation(tests, List.of(catalogPath.toFile()));
+
+    assertEquals(1, tests.size());
+    assertEquals(TestResult.Status.error, tests.get(0).status);
+    assertEquals("Unable to validate XML catalog.", tests.get(0).comments);
+    assertEquals("catalog resource unavailable", tests.get(0).results.get(0).comment);
+    assertEquals("xml-catalog.xml", tests.get(0).results.get(0).location);
+  }
+
+  /**
    * Includes consistent severity and summary metadata for an unrecognized catalog filename.
    */
   @Test

@@ -83,6 +83,11 @@ public class NiemValidationService {
               Status.error, "Unable to parse message catalog.",
               exception.getLocalizedMessage(), catalogSelection.file().getName());
         }
+        catch (Exception exception) {
+          this.failTest(tests, MESSAGE_CATALOG_TEST_ID, MESSAGE_CATALOG_DESCRIPTION,
+              Status.error, "Unable to validate message catalog.",
+              exception.getLocalizedMessage(), catalogSelection.file().getName());
+        }
       }
       else {
         this.failTest(tests, MESSAGE_CATALOG_TEST_ID, MESSAGE_CATALOG_DESCRIPTION,
@@ -312,6 +317,10 @@ public class NiemValidationService {
       this.failTest(tests, "xsd-validation", "Validate XML schemas", Status.error,
           message, exception.getLocalizedMessage());
     }
+    catch (IOException exception) {
+      this.failTest(tests, "xsd-validation", "Validate XML schemas", Status.error,
+          "Unable to validate XML schemas.", exception.getLocalizedMessage());
+    }
 
   }
 
@@ -330,6 +339,12 @@ public class NiemValidationService {
         this.failTest(tests, "validate-xml-catalog",
             "Validate an XML catalog file against the OASIS specification", Status.error,
             "Unable to parse XML catalog.", exception.getLocalizedMessage(),
+            catalogFile.getName());
+      }
+      catch (Exception exception) {
+        this.failTest(tests, "validate-xml-catalog",
+            "Validate an XML catalog file against the OASIS specification", Status.error,
+            "Unable to validate XML catalog.", exception.getLocalizedMessage(),
             catalogFile.getName());
       }
     }

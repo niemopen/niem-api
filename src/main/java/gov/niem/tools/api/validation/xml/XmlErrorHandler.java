@@ -109,7 +109,8 @@ public class XmlErrorHandler implements ErrorHandler {
   private void logIssue(TestResult.Status status, SAXParseException exception)  {
     TestResult result = new TestResult(this.test.id);
     result.status = status;
-    result.message = exception.getLocalizedMessage();
+    result.message = exception.getLocalizedMessage() == null
+        ? "" : exception.getLocalizedMessage();
     result.comment = "";
     result.setLine(exception.getLineNumber());
     result.setColumn(exception.getColumnNumber());

@@ -38,4 +38,28 @@ public class XmlErrorHandlerTest {
       Files.deleteIfExists(xmlPath);
     }
   }
+
+  /**
+   * Normalizes parser diagnostics that do not provide a message.
+   */
+  @org.junit.jupiter.api.Test
+  public void handlesMissingMessage() throws Exception {
+    Path xmlPath = Files.createTempFile("validation-error-handler-", ".xml");
+    try {
+      Files.writeString(xmlPath, "<root/>\n");
+      gov.niem.tools.api.validation.Test test =
+          new gov.niem.tools.api.validation.Test("validate-xml");
+      XmlErrorHandler handler = new XmlErrorHandler(new File[] {xmlPath.toFile()},
+          new XmlNodeMap(), test);
+
+      handler.error(new SAXParseException(null, null, null, 1, 1));
+
+      gov.niem.tools.api.validation.TestResult result = test.results.get(0);
+      assertEquals("", result.message);
+      assertEquals("", result.comment);
+    }
+    finally {
+      Files.deleteIfExists(xmlPath);
+    }
+  }
 }

@@ -475,11 +475,11 @@ public class NdrValidationService {
             expression = line;
 
             // Get rule description
-            line = this.readRequiredLine(reader, "successful report message");
-            String comment = line;
+            final String comment = this.readRequiredLine(reader, "successful report message");
 
             result.status = Status.warning;
             test.severity = Severity.warning;
+            result.message = "";
             result.comment = comment.replace("      <svrl:text>", "").replace("</svrl:text>", "");
             test.results.add(result);
             this.getLocation(result, expression, document, xpath);

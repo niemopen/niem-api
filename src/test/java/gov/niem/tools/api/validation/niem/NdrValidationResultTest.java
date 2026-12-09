@@ -118,11 +118,16 @@ public class NdrValidationResultTest {
         "   id=\"rule_4-1\"",
         "   name=\"Test rule\"",
         "   <svrl:fired-rule context=\"xs:schema\"/>",
-        "   <svrl:failed-assert>",
-        "      location=\"/xs:schema\">",
-        "      <svrl:text>Test finding</svrl:text>",
-        "</svrl:failed-assert>",
-        "</svrl:schematron-output>"));
+         "   <svrl:failed-assert>",
+         "      location=\"/xs:schema\">",
+         "      <svrl:text>Test finding</svrl:text>",
+         "</svrl:failed-assert>",
+         "   <svrl:successful-report>",
+         "      role=\"warning\"",
+         "      location=\"/xs:schema\">",
+         "      <svrl:text>Test warning</svrl:text>",
+         "</svrl:successful-report>",
+         "</svrl:schematron-output>"));
 
     NdrValidationService service = new NdrValidationService();
     Method processResults = NdrValidationService.class.getDeclaredMethod("processResults",
@@ -134,7 +139,8 @@ public class NdrValidationResultTest {
 
     assertEquals(1, tests.size());
     assertTrue(tests.get(0).ran);
-    assertEquals(1, tests.get(0).results.size());
+    assertEquals(2, tests.get(0).results.size());
+    assertEquals("", tests.get(0).results.get(1).message);
     assertTrue(tests.stream().flatMap(test -> test.results.stream())
         .allMatch(result -> result.status != TestResult.Status.unset));
     assertTrue(tests.stream().flatMap(test -> test.results.stream())

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedList;
 import java.util.List;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -34,6 +35,27 @@ public class NdrValidationResultTest {
     assertEquals(1, ruleTest.results.size());
     assertEquals(TestResult.Status.passed, ruleTest.results.get(0).status);
     assertEquals("schema.xsd", ruleTest.results.get(0).location);
+  }
+
+  /**
+   * Promotes finding status and severity to the enclosing NDR rule test.
+   */
+  @org.junit.jupiter.api.Test
+  public void updatesRuleMetadataFromStrongestFinding() {
+    Test ruleTest = new Test("validate-ndr-rule_04-04");
+    ruleTest.results = new LinkedList<>();
+
+    TestResult warning = new TestResult(ruleTest.id);
+    warning.status = TestResult.Status.warning;
+    TestResult error = new TestResult(ruleTest.id);
+    error.status = TestResult.Status.error;
+    ruleTest.results.add(warning);
+    ruleTest.results.add(error);
+
+    NdrValidationService.updateTestMetadata(ruleTest);
+
+    assertEquals(TestResult.Status.error, ruleTest.status);
+    assertEquals(Test.Severity.error, ruleTest.severity);
   }
 
   /**

@@ -504,6 +504,9 @@ public class NdrValidationService {
         if (test.results.isEmpty()) {
           NdrValidationService.addPassedResult(test, filename);
         }
+        else {
+          NdrValidationService.updateTestMetadata(test);
+        }
 
         // if (test.countErrors() > 0 || test.countWarnings() > 0) {
         tests.add(test);
@@ -601,9 +604,12 @@ public class NdrValidationService {
       if (ranTest.isPresent()) {
         List<TestResult> testResults = new LinkedList<>();
         for (Test currentTest : filteredTests) {
-          testResults.addAll(currentTest.getResults());
+          if (currentTest.results != null) {
+            testResults.addAll(currentTest.results);
+          }
         }
         ranTest.get().results = testResults;
+        NdrValidationService.updateTestMetadata(ranTest.get());
         mergedTests.add(ranTest.get());
       }
 
@@ -611,6 +617,46 @@ public class NdrValidationService {
 
     return mergedTests;
 
+  }
+
+  /**
+   * Synchronizes rule-test status and severity with the strongest result it contains.
+   *
+   * @param test NDR rule test whose result metadata has been populated
+   */
+  static void updateTestMetadata(Test test) {
+    Status strongestStatus = Status.unset;
+    for (TestResult result : test.results) {
+      if (result != null && statusRank(result.status) > statusRank(strongestStatus)) {
+        strongestStatus = result.status;
+      }
+    }
+
+    test.status = strongestStatus;
+    test.severity = switch (strongestStatus) {
+      case error -> Severity.error;
+      case warning -> Severity.warning;
+      default -> Severity.info;
+    };
+  }
+
+  /**
+   * Returns the precedence of a result status when rule findings are combined.
+   *
+   * @param status result status
+   * @return precedence value, with errors ranked highest
+   */
+  private static int statusRank(Status status) {
+    if (status == null) {
+      return 0;
+    }
+    return switch (status) {
+      case error -> 4;
+      case warning -> 3;
+      case info -> 2;
+      case passed -> 1;
+      case unset -> 0;
+    };
   }
 
   private String getRuleUrl(String ndrKey, String ruleId) {

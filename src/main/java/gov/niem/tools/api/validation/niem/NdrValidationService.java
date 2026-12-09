@@ -445,6 +445,7 @@ public class NdrValidationService {
           result.location = filename;
           result.entity = "";
           result.entityCategory = "";
+          result.comment = "";
 
           String expression = "";
 
@@ -484,8 +485,9 @@ public class NdrValidationService {
             this.getLocation(result, expression, document, xpath);
           }
 
-          // Temporary special processing for 6.0 rules
-          if (ndrKey.startsWith("6.0")) {
+          // Temporary special processing for 6.0 rules.  Structural SVRL nodes such as
+          // fired-rule do not create findings and must not receive mapped-rule comments.
+          if (result.status != Status.unset && ndrKey.startsWith("6.0")) {
             if (updatedRuleNumbers == null) {
               // 5.0 rule number did not map to 6.0 rule set
               test.ruleNumber += " [NDR 5.0-only rule]";

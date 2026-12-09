@@ -3,15 +3,21 @@ package gov.niem.tools.api.validation.niem;
 
 import gov.niem.tools.api.validation.Test;
 import gov.niem.tools.api.validation.TestResult;
+import gov.niem.tools.api.validation.ValidationUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedList;
 import java.util.List;
+import javax.xml.xpath.XPath;
 import org.junit.jupiter.api.io.TempDir;
+import org.w3c.dom.Document;
 
 /**
  * Verifies NDR rule result finalization.
@@ -95,5 +101,43 @@ public class NdrValidationResultTest {
     assertFalse(skippedTest.ran);
     assertEquals(TestResult.Status.warning, skippedTest.results.get(0).status);
     assertEquals("schema.xsd", skippedTest.results.get(0).location);
+  }
+
+  /**
+   * Ignores structural SVRL nodes while retaining complete NDR findings.
+   */
+  @org.junit.jupiter.api.Test
+  public void ignoresStructuralSvrlNodes() throws Exception {
+    Path schema = tempDir.resolve("schema.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " targetNamespace=\"urn:test\"><xs:element name=\"Root\""
+        + " type=\"xs:string\"/></xs:schema>");
+    Path svrl = tempDir.resolve("results.xml");
+    Files.writeString(svrl, String.join("\n",
+        "   <svrl:active-pattern ",
+        "   id=\"rule_4-1\"",
+        "   name=\"Test rule\"",
+        "   <svrl:fired-rule context=\"xs:schema\"/>",
+        "   <svrl:failed-assert>",
+        "      location=\"/xs:schema\">",
+        "      <svrl:text>Test finding</svrl:text>",
+        "</svrl:failed-assert>",
+        "</svrl:schematron-output>"));
+
+    NdrValidationService service = new NdrValidationService();
+    Method processResults = NdrValidationService.class.getDeclaredMethod("processResults",
+        File.class, String.class, String.class, Document.class, XPath.class);
+    processResults.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<Test> tests = (List<Test>) processResults.invoke(service, svrl.toFile(), "schema.xsd",
+        "5.0-ref", ValidationUtils.getDocument(schema.toFile()), ValidationUtils.getXpath());
+
+    assertEquals(1, tests.size());
+    assertTrue(tests.get(0).ran);
+    assertEquals(1, tests.get(0).results.size());
+    assertTrue(tests.stream().flatMap(test -> test.results.stream())
+        .allMatch(result -> result.status != TestResult.Status.unset));
+    assertTrue(tests.stream().flatMap(test -> test.results.stream())
+        .allMatch(result -> result.comment != null));
   }
 }

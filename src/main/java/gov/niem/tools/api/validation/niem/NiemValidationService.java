@@ -81,7 +81,7 @@ public class NiemValidationService {
         catch (SAXException exception) {
           this.failTest(tests, MESSAGE_CATALOG_TEST_ID, MESSAGE_CATALOG_DESCRIPTION,
               Status.error, "Unable to parse message catalog.",
-              exception.getLocalizedMessage());
+              exception.getLocalizedMessage(), catalogSelection.file().getName());
         }
       }
       else {
@@ -146,7 +146,8 @@ public class NiemValidationService {
     if (version == null) {
       String message = "No message catalog with a recognized name found";
       String comments = "Recognized message catalog names are mpd-catalog.xml (for version 3.0 of the IEPD specification) or iepd-catalog.xml (for version 5.0 of the IEPD specification)";
-      return this.failTest(testId, description, Status.error, message, comments);
+      return this.failTest(testId, description, Status.error, message, comments,
+          xmlFile.getName());
     }
 
     String xsdPathString = "validation/message-catalog/" + version.toString();
@@ -205,7 +206,26 @@ public class NiemValidationService {
    */
   private Test failTest(List<Test> tests, String testId, String description,
       Status status, String message, String comment) {
-    Test test = this.failTest(testId, description, status, message, comment);
+    Test test = this.failTest(testId, description, status, message, comment, null);
+    tests.add(test);
+    return test;
+  }
+
+  /**
+   * Creates and records a failed validation test with source-artifact provenance.
+   *
+   * @param tests validation tests being accumulated
+   * @param testId validation test identifier
+   * @param description validation test description
+   * @param status result status
+   * @param message bounded failure message
+   * @param comment diagnostic detail
+   * @param location source artifact filename
+   * @return synthesized failed validation test
+   */
+  private Test failTest(List<Test> tests, String testId, String description,
+      Status status, String message, String comment, String location) {
+    Test test = this.failTest(testId, description, status, message, comment, location);
     tests.add(test);
     return test;
   }
@@ -215,6 +235,22 @@ public class NiemValidationService {
    */
   private Test failTest(String testId, String description, Status status,
       String message, String comment) {
+    return this.failTest(testId, description, status, message, comment, null);
+  }
+
+  /**
+   * Creates a failed validation test with optional source-artifact provenance.
+   *
+   * @param testId validation test identifier
+   * @param description validation test description
+   * @param status result status
+   * @param message bounded failure message
+   * @param comment diagnostic detail
+   * @param location source artifact filename, or null for an archive-level failure
+   * @return synthesized failed validation test
+   */
+  private Test failTest(String testId, String description, Status status,
+      String message, String comment, String location) {
     Test test = new Test(testId, description);
     test.category = "validation";
     test.ran = true;
@@ -227,6 +263,7 @@ public class NiemValidationService {
     result.status = status;
     result.message = message;
     result.comment = comment == null ? "" : comment;
+    result.location = location == null ? "" : location;
     test.results.add(result);
     return test;
   }
@@ -292,7 +329,8 @@ public class NiemValidationService {
       catch (SAXException exception) {
         this.failTest(tests, "validate-xml-catalog",
             "Validate an XML catalog file against the OASIS specification", Status.error,
-            "Unable to parse XML catalog.", exception.getLocalizedMessage());
+            "Unable to parse XML catalog.", exception.getLocalizedMessage(),
+            catalogFile.getName());
       }
     }
   }

@@ -100,6 +100,7 @@ public class NiemValidationServiceTest {
     assertEquals(gov.niem.tools.api.validation.Test.Severity.error,
         tests.get(0).severity);
     assertEquals("Unable to parse XML catalog.", tests.get(0).comments);
+    assertEquals("xml-catalog.xml", tests.get(0).results.get(0).location);
     assertTrue(tests.get(0).results.get(0).message.contains("Unable to parse XML catalog"));
   }
 
@@ -117,6 +118,7 @@ public class NiemValidationServiceTest {
     assertEquals(TestResult.Status.error, result.status);
     assertEquals(gov.niem.tools.api.validation.Test.Severity.error, result.severity);
     assertEquals("No message catalog with a recognized name found", result.comments);
+    assertEquals("catalog.xml", result.results.get(0).location);
     assertEquals("Recognized message catalog names are mpd-catalog.xml (for version 3.0 of the "
         + "IEPD specification) or iepd-catalog.xml (for version 5.0 of the IEPD specification)",
         result.results.get(0).comment);

@@ -222,6 +222,26 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Classifies unexpected XML-catalog failures as client input errors.
+   */
+  @Test
+  public void rejectsUnexpectedXmlCatalogFailure() {
+    XmlValidationService failingService = new XmlValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test validateXmlCatalog(File file) throws Exception {
+        throw new IOException("catalog resource unavailable");
+      }
+    };
+    MockMultipartFile input = new MockMultipartFile("file", "catalog.xml", "application/xml",
+        "<catalog/>".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> failingService.validateXmlCatalog(input));
+    assertEquals("Unable to validate XML catalog: catalog resource unavailable",
+        exception.getReason());
+  }
+
+  /**
    * Reports malformed ZIP uploads as client input errors instead of parser exceptions.
    */
   @Test

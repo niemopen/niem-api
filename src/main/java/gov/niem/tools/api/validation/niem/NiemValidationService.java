@@ -141,6 +141,13 @@ public class NiemValidationService {
         throw new BadRequestException("Unable to parse message catalog: "
             + exception.getMessage());
       }
+      catch (BadRequestException exception) {
+        throw exception;
+      }
+      catch (Exception exception) {
+        throw new BadRequestException("Unable to validate message catalog: "
+            + exception.getMessage());
+      }
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);
@@ -192,6 +199,13 @@ public class NiemValidationService {
       }
       catch (SAXException exception) {
         throw new BadRequestException("Unable to parse CMF XML: "
+            + exception.getMessage());
+      }
+      catch (BadRequestException exception) {
+        throw exception;
+      }
+      catch (Exception exception) {
+        throw new BadRequestException("Unable to validate CMF XML: "
             + exception.getMessage());
       }
     }

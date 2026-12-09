@@ -274,6 +274,13 @@ public class XmlValidationService {
         throw new BadRequestException("Unable to parse XML catalog: "
             + exception.getMessage());
       }
+      catch (BadRequestException exception) {
+        throw exception;
+      }
+      catch (Exception exception) {
+        throw new BadRequestException("Unable to validate XML catalog: "
+            + exception.getMessage());
+      }
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);

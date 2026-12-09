@@ -8,11 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.xml.sax.SAXException;
 
 /**
  * Verifies consistent client errors for empty and malformed validation uploads.
@@ -32,6 +35,27 @@ public class NiemValidationUploadTest {
     BadRequestException exception = assertThrows(BadRequestException.class,
         () -> service.validateMessageCatalog(input));
     assertEquals("Uploaded file must not be empty.", exception.getReason());
+  }
+
+  /**
+   * Classifies unexpected message-catalog failures as client input errors.
+   */
+  @Test
+  public void rejectsUnexpectedMessageCatalogFailure() {
+    NiemValidationService failingService = new NiemValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test validateMessageCatalog(java.io.File file)
+          throws SAXException, IOException, URISyntaxException {
+        throw new IOException("catalog resource unavailable");
+      }
+    };
+    MockMultipartFile input = new MockMultipartFile("file", "iepd-catalog.xml",
+        "application/xml", "<catalog/>".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> failingService.validateMessageCatalog(input));
+    assertEquals("Unable to validate message catalog: catalog resource unavailable",
+        exception.getReason());
   }
 
   /**
@@ -71,6 +95,26 @@ public class NiemValidationUploadTest {
     BadRequestException exception = assertThrows(BadRequestException.class,
         () -> service.validateCmf(input));
     assertEquals("Uploaded file must not be empty.", exception.getReason());
+  }
+
+  /**
+   * Classifies unexpected CMF failures as client input errors.
+   */
+  @Test
+  public void rejectsUnexpectedCmfFailure() {
+    NiemValidationService failingService = new NiemValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test validateCmf(java.io.File file)
+          throws IOException, SAXException, BadRequestException {
+        throw new IOException("CMF resource unavailable");
+      }
+    };
+    MockMultipartFile input = new MockMultipartFile("file", "model.cmf.xml",
+        "application/xml", "<cmf/>".getBytes());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> failingService.validateCmf(input));
+    assertEquals("Unable to validate CMF XML: CMF resource unavailable", exception.getReason());
   }
 
   /**

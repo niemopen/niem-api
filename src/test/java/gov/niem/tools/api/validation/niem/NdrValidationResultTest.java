@@ -60,6 +60,21 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Leaves a rule test well-formed when no result collection is available.
+   */
+  @org.junit.jupiter.api.Test
+  public void handlesMissingRuleResults() {
+    Test ruleTest = new Test("validate-ndr-rule_04-04");
+    ruleTest.results = null;
+
+    NdrValidationService.updateTestMetadata(ruleTest);
+
+    assertEquals(TestResult.Status.unset, ruleTest.status);
+    assertEquals(Test.Severity.info, ruleTest.severity);
+    assertEquals("", ruleTest.comments);
+  }
+
+  /**
    * Keeps skipped schemas' enclosing test metadata consistent with their diagnostic result.
    */
   @org.junit.jupiter.api.Test

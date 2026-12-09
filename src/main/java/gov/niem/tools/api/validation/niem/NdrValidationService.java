@@ -627,9 +627,11 @@ public class NdrValidationService {
    */
   static void updateTestMetadata(Test test) {
     Status strongestStatus = Status.unset;
-    for (TestResult result : test.results) {
-      if (result != null && statusRank(result.status) > statusRank(strongestStatus)) {
-        strongestStatus = result.status;
+    if (test.results != null) {
+      for (TestResult result : test.results) {
+        if (result != null && statusRank(result.status) > statusRank(strongestStatus)) {
+          strongestStatus = result.status;
+        }
       }
     }
 

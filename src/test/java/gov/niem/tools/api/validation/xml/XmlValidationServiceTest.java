@@ -143,6 +143,7 @@ public class XmlValidationServiceTest {
 
     gov.niem.tools.api.validation.Test[] tests =
         this.testXmlValidation(xmlFile, xsdFile, 3, 1);
+    assertEquals(gov.niem.tools.api.validation.Test.Severity.error, tests[1].severity);
     TestResult skippedResult = tests[1].results.get(0);
     assertEquals("", skippedResult.comment);
     assertEquals(XmlValidationUtils.getRelativePath(xmlFile.getCanonicalPath()),

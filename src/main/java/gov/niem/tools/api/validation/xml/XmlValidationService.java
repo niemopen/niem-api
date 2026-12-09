@@ -202,6 +202,7 @@ public class XmlValidationService {
       result.status = Status.error;
 
       xmlTest.status = Status.error;
+      xmlTest.severity = Test.Severity.error;
       xmlTest.ran = false;
       xmlTest.category = "validation";
       xmlTest.results.add(result);

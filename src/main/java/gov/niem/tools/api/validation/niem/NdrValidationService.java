@@ -199,6 +199,10 @@ public class NdrValidationService {
     result.location = file.getName();
     result.entityCategory = entityCategory;
     test.results.add(result);
+    test.category = "validation";
+    test.severity = severity;
+    test.status = status;
+    test.comments = message;
     test.endTest();
     test.ran = false;
     tests.add(test);

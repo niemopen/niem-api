@@ -5,11 +5,20 @@ import gov.niem.tools.api.validation.Test;
 import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Verifies NDR rule result finalization.
  */
 public class NdrValidationResultTest {
+
+  @TempDir
+  Path tempDir;
 
   /**
    * Records a passed result when an executed rule has no findings.
@@ -25,5 +34,28 @@ public class NdrValidationResultTest {
     assertEquals(1, ruleTest.results.size());
     assertEquals(TestResult.Status.passed, ruleTest.results.get(0).status);
     assertEquals("schema.xsd", ruleTest.results.get(0).location);
+  }
+
+  /**
+   * Keeps skipped schemas' enclosing test metadata consistent with their diagnostic result.
+   */
+  @org.junit.jupiter.api.Test
+  public void reportsSkippedSchemaMetadata() throws Exception {
+    Path schema = tempDir.resolve("schema.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " targetNamespace=\"urn:test\"/>");
+
+    List<Test> tests = new NdrValidationService()
+        .validateXsdWithNdr(List.of(schema.toFile()), true);
+
+    assertEquals(1, tests.size());
+    Test skippedTest = tests.get(0);
+    assertEquals(TestResult.Status.warning, skippedTest.status);
+    assertEquals(Test.Severity.warning, skippedTest.severity);
+    assertEquals("NO NDR CONFORMANCE TARGET FOUND.  UNABLE TO RUN VALIDATION TESTS.",
+        skippedTest.comments);
+    assertFalse(skippedTest.ran);
+    assertEquals(TestResult.Status.warning, skippedTest.results.get(0).status);
+    assertEquals("schema.xsd", skippedTest.results.get(0).location);
   }
 }

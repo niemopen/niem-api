@@ -328,6 +328,10 @@ public class NiemValidationService {
       this.failTest(tests, "xsd-validation", "Validate XML schemas", Status.error,
           "Unable to validate XML schemas.", exception.getLocalizedMessage());
     }
+    catch (Exception exception) {
+      this.failTest(tests, "xsd-validation", "Validate XML schemas", Status.error,
+          "Unable to validate XML schemas.", exception.getLocalizedMessage());
+    }
 
   }
 

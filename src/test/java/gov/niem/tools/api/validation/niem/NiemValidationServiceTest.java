@@ -180,6 +180,40 @@ public class NiemValidationServiceTest {
   }
 
   /**
+   * Preserves composite validation when the XSD validator fails unexpectedly.
+   */
+  @Test
+  public void reportsUnexpectedXsdValidationFailure() throws Exception {
+    ByteArrayOutputStream archiveBytes = new ByteArrayOutputStream();
+    try (ZipOutputStream archive = new ZipOutputStream(archiveBytes)) {
+      archive.putNextEntry(new ZipEntry("schema.xsd"));
+      archive.write(("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+          + " targetNamespace=\"urn:test\"/>").getBytes());
+      archive.closeEntry();
+    }
+
+    NiemValidationService service = new NiemValidationService();
+    service.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test validateXsd(File[] files) {
+        throw new IllegalStateException("XSD validator unavailable");
+      }
+    };
+
+    MockMultipartFile input = new MockMultipartFile("file", "message-specification.zip",
+        "application/zip", archiveBytes.toByteArray());
+    List<gov.niem.tools.api.validation.Test> tests =
+        service.validateMessageSpecification(input);
+
+    assertEquals(3, tests.size());
+    gov.niem.tools.api.validation.Test xsdFailure = tests.get(1);
+    assertEquals("xsd-validation", xsdFailure.id);
+    assertEquals(TestResult.Status.error, xsdFailure.status);
+    assertEquals("Unable to validate XML schemas.", xsdFailure.comments);
+    assertEquals("XSD validator unavailable", xsdFailure.results.get(0).comment);
+  }
+
+  /**
    * Includes consistent severity and summary metadata for an unrecognized catalog filename.
    */
   @Test

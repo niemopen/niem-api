@@ -7,12 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
 
 /**
  * Verifies deterministic message-catalog discovery.
@@ -69,7 +73,7 @@ public class NiemValidationServiceTest {
         NiemValidationService.selectMessageCatalog(List.of(unrecognized));
 
     assertNull(selection.file());
-    assertNull(selection.error());
+    assertEquals("No recognized message catalog was found", selection.error());
   }
 
   /**
@@ -131,6 +135,48 @@ public class NiemValidationServiceTest {
     assertEquals("Unable to validate XML catalog.", tests.get(0).comments);
     assertEquals("catalog resource unavailable", tests.get(0).results.get(0).comment);
     assertEquals("xml-catalog.xml", tests.get(0).results.get(0).location);
+  }
+
+  /**
+   * Preserves earlier composite results when the NDR service fails at archive scope.
+   */
+  @Test
+  public void reportsUnexpectedNdrServiceFailure() throws Exception {
+    ByteArrayOutputStream archiveBytes = new ByteArrayOutputStream();
+    try (ZipOutputStream archive = new ZipOutputStream(archiveBytes)) {
+      archive.putNextEntry(new ZipEntry("schema.xsd"));
+      archive.write(("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+          + " targetNamespace=\"urn:test\"/>").getBytes());
+      archive.closeEntry();
+    }
+
+    NiemValidationService service = new NiemValidationService();
+    service.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test validateXsd(File[] files) {
+        return new gov.niem.tools.api.validation.Test("xsd-validation");
+      }
+    };
+    service.ndrValidationService = new NdrValidationService() {
+      @Override
+      public List<gov.niem.tools.api.validation.Test> validateXsdWithNdr(List<File> files,
+          Boolean skipNiem) throws Exception {
+        throw new java.io.IOException("NDR service unavailable");
+      }
+    };
+
+    MockMultipartFile input = new MockMultipartFile("file", "message-specification.zip",
+        "application/zip", archiveBytes.toByteArray());
+    List<gov.niem.tools.api.validation.Test> tests =
+        service.validateMessageSpecification(input);
+
+    assertEquals(3, tests.size());
+    gov.niem.tools.api.validation.Test ndrFailure = tests.get(2);
+    assertEquals("ndr-validation", ndrFailure.id);
+    assertEquals(TestResult.Status.error, ndrFailure.status);
+    assertEquals("Unable to run NDR validation.", ndrFailure.comments);
+    assertEquals("NDR service unavailable", ndrFailure.results.get(0).comment);
+    assertEquals("", ndrFailure.results.get(0).location);
   }
 
   /**

@@ -104,8 +104,15 @@ public class NiemValidationService {
       this.testXmlCatalogsValidation(tests, files);
 
       // Run NDR validation
-      List<Test> ndrTests = this.ndrValidationService.validateXsdWithNdr(files, true);
-      tests.addAll(ndrTests);
+      try {
+        List<Test> ndrTests = this.ndrValidationService.validateXsdWithNdr(files, true);
+        tests.addAll(ndrTests);
+      }
+      catch (Exception exception) {
+        this.failTest(tests, "ndr-validation",
+            "Validate XML schemas against NDR conformance rules", Status.error,
+            "Unable to run NDR validation.", exception.getLocalizedMessage());
+      }
 
       // TODO: [TEST] Resolve XML catalog paths and URIs
 
@@ -457,7 +464,7 @@ public class NiemValidationService {
     if (!iepdCatalogs.isEmpty()) {
       return new MessageCatalogSelection(iepdCatalogs.get(0), null);
     }
-    return new MessageCatalogSelection(null, null);
+    return new MessageCatalogSelection(null, "No recognized message catalog was found");
   }
 
   /**

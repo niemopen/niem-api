@@ -197,6 +197,8 @@ public class XmlValidationService {
     if (xsdTest.status == Status.error) {
       TestResult result = new TestResult(xmlTest.id);
       result.message = "XML validation did not run because given XML schemas had validation errors";
+      result.comment = "";
+      result.location = XmlValidationUtils.getRelativePath(xmlFile.getCanonicalPath());
       result.status = Status.error;
 
       xmlTest.status = Status.error;

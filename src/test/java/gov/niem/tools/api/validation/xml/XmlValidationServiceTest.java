@@ -141,7 +141,12 @@ public class XmlValidationServiceTest {
     File xmlFile = TestUtils.getResourcesFile("validation/xml/single/person.xml");
     File xsdFile = TestUtils.getResourcesFile("validation/xml/single/person-invalid.xsd");
 
-    this.testXmlValidation(xmlFile, xsdFile, 3, 1);
+    gov.niem.tools.api.validation.Test[] tests =
+        this.testXmlValidation(xmlFile, xsdFile, 3, 1);
+    TestResult skippedResult = tests[1].results.get(0);
+    assertEquals("", skippedResult.comment);
+    assertEquals(XmlValidationUtils.getRelativePath(xmlFile.getCanonicalPath()),
+        skippedResult.location);
 
   }
 
@@ -344,7 +349,8 @@ public class XmlValidationServiceTest {
   @Test
   public void rejectsZipWithoutSchemas() throws Exception {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-    try (ZipOutputStream output = new ZipOutputStream(bytes)) {
+    try (@SuppressWarnings("unused")
+    ZipOutputStream output = new ZipOutputStream(bytes)) {
       // Create a structurally valid but empty ZIP archive.
     }
     MockMultipartFile input = new MockMultipartFile("file", "schemas.zip",

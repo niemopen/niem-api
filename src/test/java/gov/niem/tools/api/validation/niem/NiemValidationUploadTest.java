@@ -100,6 +100,7 @@ public class NiemValidationUploadTest {
 
       assertEquals(1, tests.size());
       assertEquals(TestResult.Status.error, tests.get(0).results.get(0).status);
+      assertEquals("Unable to parse XML schema for NDR validation.", tests.get(0).comments);
       assertTrue(tests.get(0).results.get(0).message.contains("Unable to parse XML schema"));
     }
     finally {

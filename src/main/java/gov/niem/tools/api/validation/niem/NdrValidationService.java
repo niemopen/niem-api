@@ -345,6 +345,7 @@ public class NdrValidationService {
     test.category = "validation";
     test.severity = Severity.error;
     test.status = Status.error;
+    test.comments = message;
     test.results.add(result);
     test.endTest();
     tests.add(test);
@@ -637,6 +638,12 @@ public class NdrValidationService {
       case error -> Severity.error;
       case warning -> Severity.warning;
       default -> Severity.info;
+    };
+    test.comments = switch (strongestStatus) {
+      case error -> "Validation failed";
+      case warning -> "Validation encountered warnings";
+      case passed -> "Validation succeeded";
+      default -> "";
     };
   }
 

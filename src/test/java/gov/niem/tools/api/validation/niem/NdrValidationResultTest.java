@@ -56,6 +56,7 @@ public class NdrValidationResultTest {
 
     assertEquals(TestResult.Status.error, ruleTest.status);
     assertEquals(Test.Severity.error, ruleTest.severity);
+    assertEquals("Validation failed", ruleTest.comments);
   }
 
   /**

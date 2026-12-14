@@ -2,6 +2,7 @@
 package gov.niem.tools.api.validation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedList;
@@ -108,6 +109,22 @@ public class TestReportTest {
     assertEquals(TestResult.Status.unset, identifierOnly.status);
     assertEquals(TestResult.Status.unset, labeled.status);
     assertEquals(TestResult.Status.unset, detailed.status);
+  }
+
+  /**
+   * Clears completion state when a completed test is started again.
+   */
+  @Test
+  public void resetsRuntimeWhenTestRestarts() {
+    gov.niem.tools.api.validation.Test test =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+    test.endTest();
+    assertTrue(test.ran);
+
+    test.startTest();
+
+    assertFalse(test.ran);
+    assertEquals(0F, test.runtime, 0.0001F);
   }
 
   /**

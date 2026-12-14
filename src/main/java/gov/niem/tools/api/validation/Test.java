@@ -89,6 +89,8 @@ public class Test {
    */
   public void startTest() {
     this.start = System.currentTimeMillis();
+    this.ran = false;
+    this.runtime = 0F;
   }
 
   /**

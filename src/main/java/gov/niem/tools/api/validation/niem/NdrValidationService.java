@@ -565,7 +565,15 @@ public class NdrValidationService {
     }
     String prefix = "<svrl:" + element;
     String trimmed = line.trim();
-    return trimmed.startsWith(prefix);
+    if (!trimmed.startsWith(prefix)) {
+      return false;
+    }
+    if (trimmed.length() == prefix.length()) {
+      return true;
+    }
+    char nextCharacter = trimmed.charAt(prefix.length());
+    return Character.isWhitespace(nextCharacter) || nextCharacter == '>'
+        || nextCharacter == '/';
   }
 
   /**

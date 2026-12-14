@@ -2,6 +2,7 @@
 package gov.niem.tools.api.validation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedList;
 import org.junit.jupiter.api.Test;
@@ -77,5 +78,21 @@ public class TestReportTest {
 
     assertEquals(1, identifiedTest.results.size());
     assertEquals(1, describedTest.results.size());
+  }
+
+  /**
+   * Avoids reporting an epoch-sized runtime when a test is ended without being started.
+   */
+  @Test
+  public void safelyEndsTestWithoutActiveTimer() {
+    gov.niem.tools.api.validation.Test test =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+
+    test.endTest();
+    assertTrue(test.ran);
+    assertEquals(0F, test.runtime, 0.0001F);
+
+    test.endTest();
+    assertEquals(0F, test.runtime, 0.0001F);
   }
 }

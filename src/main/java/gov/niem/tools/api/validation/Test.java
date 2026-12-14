@@ -100,12 +100,17 @@ public class Test {
   }
 
   /**
-   * Marks the test as ran and calculates the runtime.
+   * Marks the test as ran and calculates the runtime when a timer is active.
+   *
+   * <p>An end without a matching start is treated as an instantaneous test rather than
+   * measuring the time since the epoch. Repeated calls after completion are also safe.
    */
   public void endTest() {
     long end = System.currentTimeMillis();
     this.ran = true;
-    this.runtime = (end - start) / 1000F;
+    long elapsed = this.start > 0 ? Math.max(0L, end - this.start) : 0L;
+    this.runtime = elapsed / 1000F;
+    this.start = 0L;
   }
 
   public long countWarnings() {

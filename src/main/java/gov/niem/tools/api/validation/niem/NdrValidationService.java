@@ -728,7 +728,8 @@ public class NdrValidationService {
         result.entityCategory = node.getNodeName();
       }
 
-      result.entity = this.getNodeLabel(node);
+      String nodeLabel = this.getNodeLabel(node);
+      result.entity = nodeLabel == null ? "" : nodeLabel;
 
       log.info(result.entityCategory + " - " + result.entity);
 

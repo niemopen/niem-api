@@ -143,6 +143,7 @@ public class NdrValidationResultTest {
     assertTrue(tests.get(0).ran);
     assertEquals(2, tests.get(0).results.size());
     assertEquals("", tests.get(0).results.get(1).message);
+    assertEquals("", tests.get(0).results.get(0).entity);
     assertTrue(tests.stream().flatMap(test -> test.results.stream())
         .allMatch(result -> result.status != TestResult.Status.unset));
     assertTrue(tests.stream().flatMap(test -> test.results.stream())

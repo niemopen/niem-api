@@ -92,6 +92,35 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Retains descriptive metadata supplied by a later duplicate when the first test is sparse.
+   */
+  @Test
+  public void fillsMissingMetadataFromDuplicateTests() {
+    gov.niem.tools.api.validation.Test firstTest =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+    firstTest.results = new LinkedList<>();
+
+    gov.niem.tools.api.validation.Test secondTest =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+    secondTest.results = new LinkedList<>();
+    secondTest.description = "Validate XML schemas";
+    secondTest.category = "validation";
+    secondTest.specUrl = "https://example.test/spec";
+    secondTest.notes = "Additional validation context";
+
+    TestReport report = new TestReport();
+    report.tests.add(firstTest);
+    report.tests.add(secondTest);
+
+    ValidationController.normalizeResults(report);
+
+    assertEquals("Validate XML schemas", report.tests.get(0).description);
+    assertEquals("validation", report.tests.get(0).category);
+    assertEquals("https://example.test/spec", report.tests.get(0).specUrl);
+    assertEquals("Additional validation context", report.tests.get(0).notes);
+  }
+
+  /**
    * Avoids counting the same test object twice when duplicate references are normalized.
    */
   @Test

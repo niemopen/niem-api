@@ -390,6 +390,21 @@ public class ValidationController {
         && !isBlank(source.comments)) {
       target.comments = source.comments;
     }
+    target.description = firstMeaningful(target.description, source.description);
+    target.category = firstMeaningful(target.category, source.category);
+    target.component = firstMeaningful(target.component, source.component);
+    target.field = firstMeaningful(target.field, source.field);
+    target.scope = firstMeaningful(target.scope, source.scope);
+    target.source = firstMeaningful(target.source, source.source);
+    target.specId = firstMeaningful(target.specId, source.specId);
+    target.specUrl = firstMeaningful(target.specUrl, source.specUrl);
+    target.ruleNumber = firstMeaningful(target.ruleNumber, source.ruleNumber);
+    target.ruleUrl = firstMeaningful(target.ruleUrl, source.ruleUrl);
+    target.exampleValid = firstMeaningful(target.exampleValid, source.exampleValid);
+    target.exampleInvalid = firstMeaningful(target.exampleInvalid, source.exampleInvalid);
+    target.exceptions = firstMeaningful(target.exceptions, source.exceptions);
+    target.exceptionLabels = firstMeaningful(target.exceptionLabels, source.exceptionLabels);
+    target.notes = firstMeaningful(target.notes, source.notes);
   }
 
   /**
@@ -400,6 +415,17 @@ public class ValidationController {
    */
   private static boolean isBlank(String comments) {
     return comments == null || comments.isBlank();
+  }
+
+  /**
+   * Retains an existing metadata value unless it is absent or blank.
+   *
+   * @param targetValue metadata value already retained
+   * @param sourceValue metadata value from a duplicate test
+   * @return the first meaningful value, or null when neither value is meaningful
+   */
+  private static String firstMeaningful(String targetValue, String sourceValue) {
+    return isBlank(targetValue) && !isBlank(sourceValue) ? sourceValue : targetValue;
   }
 
   /**

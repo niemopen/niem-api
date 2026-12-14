@@ -186,6 +186,8 @@ public class NdrValidationResultTest {
   public void mergesMappedRuleFindingsDeterministically() throws Exception {
     Test first = this.ruleTest("validate-ndr-rule_09-15", "first description", "first");
     Test second = this.ruleTest("validate-ndr-rule_09-15", "second description", "second");
+    first.runtime = 1.25F;
+    second.runtime = 0.75F;
 
     Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
         List.class);
@@ -196,6 +198,7 @@ public class NdrValidationResultTest {
 
     assertEquals(1, merged.size());
     assertEquals("first description", merged.get(0).description);
+    assertEquals(2F, merged.get(0).runtime, 0.0001F);
     assertEquals(List.of("first", "second"), merged.get(0).results.stream()
         .map(result -> result.message).toList());
   }

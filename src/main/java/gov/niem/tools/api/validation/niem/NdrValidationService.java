@@ -618,12 +618,17 @@ public class NdrValidationService {
 
       if (ranTest.isPresent()) {
         List<TestResult> testResults = new LinkedList<>();
+        float runtime = 0F;
         for (Test currentTest : filteredTests) {
           if (currentTest.results != null) {
             testResults.addAll(currentTest.results);
           }
+          if (currentTest.ran) {
+            runtime += currentTest.runtime;
+          }
         }
         ranTest.get().results = testResults;
+        ranTest.get().runtime = runtime;
         NdrValidationService.updateTestMetadata(ranTest.get());
         mergedTests.add(ranTest.get());
       }

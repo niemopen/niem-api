@@ -737,8 +737,12 @@ public class NdrValidationService {
       log.info(result.entityCategory);
 
       if (result.entityCategory.equals("xs:documentation")) {
-        node = node.getParentNode().getParentNode();
-        result.entityCategory = node.getNodeName();
+        Node parent = node.getParentNode();
+        Node component = parent == null ? null : parent.getParentNode();
+        if (component != null) {
+          node = component;
+          result.entityCategory = node.getNodeName();
+        }
       }
 
       String nodeLabel = this.getNodeLabel(node);

@@ -152,6 +152,31 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Keeps a finding when a documentation XPath has no component ancestor.
+   */
+  @org.junit.jupiter.api.Test
+  public void handlesDocumentationWithoutComponentAncestor() throws Exception {
+    Path schema = tempDir.resolve("documentation.xsd");
+    Files.writeString(schema, "<xs:documentation xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>");
+    Path svrl = tempDir.resolve("documentation-results.xml");
+    Files.writeString(svrl, String.join("\n",
+        "   <svrl:active-pattern ",
+        "   id=\"rule_4-1\"",
+        "   name=\"Documentation rule\"",
+        "   <svrl:failed-assert>",
+        "      location=\"/xs:documentation\">",
+        "      <svrl:text>Test finding</svrl:text>",
+        "</svrl:failed-assert>",
+        "</svrl:schematron-output>"));
+
+    List<Test> tests = this.processResults(svrl, schema, "5.0-ref");
+
+    assertEquals(1, tests.size());
+    assertEquals("xs:documentation", tests.get(0).results.get(0).entityCategory);
+    assertEquals("", tests.get(0).results.get(0).entity);
+  }
+
+  /**
    * Reports an explicit empty NDR 6.0 mapping as a legacy-only rule.
    */
   @org.junit.jupiter.api.Test

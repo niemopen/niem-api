@@ -53,6 +53,8 @@ public class ValidationControllerTest {
     firstTest.status = TestResult.Status.passed;
     firstTest.severity = gov.niem.tools.api.validation.Test.Severity.info;
     firstTest.comments = "";
+    firstTest.ran = true;
+    firstTest.runtime = 1.25F;
     TestResult firstResult = new TestResult(firstTest.id);
     firstResult.status = TestResult.Status.error;
     firstResult.message = "first finding";
@@ -62,6 +64,7 @@ public class ValidationControllerTest {
         new gov.niem.tools.api.validation.Test("validate-ndr-rule_01-01");
     secondTest.results = new LinkedList<>();
     secondTest.ran = true;
+    secondTest.runtime = 0.75F;
     secondTest.status = TestResult.Status.error;
     secondTest.severity = gov.niem.tools.api.validation.Test.Severity.error;
     secondTest.comments = "Validation failed";
@@ -83,7 +86,27 @@ public class ValidationControllerTest {
         report.tests.get(0).severity);
     assertEquals("Validation failed", report.tests.get(0).comments);
     org.junit.jupiter.api.Assertions.assertTrue(report.tests.get(0).ran);
+    assertEquals(2F, report.tests.get(0).runtime, 0.0001F);
     assertEquals("first finding", report.tests.get(0).results.get(0).message);
     assertEquals("second finding", report.tests.get(0).results.get(1).message);
+  }
+
+  /**
+   * Avoids counting the same test object twice when duplicate references are normalized.
+   */
+  @Test
+  public void doesNotDoubleCountRepeatedTestReferences() {
+    gov.niem.tools.api.validation.Test test =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+    test.ran = true;
+    test.runtime = 1.5F;
+
+    TestReport report = new TestReport();
+    report.tests.add(test);
+    report.tests.add(test);
+
+    ValidationController.normalizeResults(report);
+
+    assertEquals(1.5F, report.tests.get(0).runtime, 0.0001F);
   }
 }

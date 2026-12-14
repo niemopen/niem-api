@@ -366,6 +366,9 @@ public class ValidationController {
    * @param source duplicate test whose metadata is being merged
    */
   private static void mergeTestMetadata(Test target, Test source) {
+    if (target != source && source.ran) {
+      target.runtime += source.runtime;
+    }
     target.ran = target.ran || source.ran;
     boolean strongerStatus = statusRank(source.status) > statusRank(target.status);
     if (strongerStatus) {

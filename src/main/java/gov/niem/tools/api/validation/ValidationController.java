@@ -301,7 +301,7 @@ public class ValidationController {
     ValidationController.normalizeResults(testReport);
     testReport.setDefaultComment();
 
-    if (mediaType.equals(ResultsFormat.csv)) {
+    if (ResultsFormat.csv.equals(mediaType)) {
       return validationService.returnResultsAsCsv(testReport, file);
     }
 

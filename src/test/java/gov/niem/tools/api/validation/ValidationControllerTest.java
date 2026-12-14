@@ -2,7 +2,9 @@
 package gov.niem.tools.api.validation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
+import java.lang.reflect.Method;
 import java.util.LinkedList;
 import org.junit.jupiter.api.Test;
 
@@ -198,5 +200,22 @@ public class ValidationControllerTest {
     assertEquals(2, report.tests.size());
     assertEquals("", report.tests.get(0).id);
     assertEquals("   ", report.tests.get(1).id);
+  }
+
+  /**
+   * Uses JSON behavior when the optional result format is absent.
+   */
+  @Test
+  public void defaultsNullResultFormatToJson() throws Exception {
+    TestReport report = new TestReport();
+    ValidationController controller = new ValidationController();
+    Method handleResults = ValidationController.class.getDeclaredMethod(
+        "handleResults", TestReport.class, TestReport.ResultsFormat.class,
+        org.springframework.web.multipart.MultipartFile.class);
+    handleResults.setAccessible(true);
+
+    Object result = handleResults.invoke(controller, report, null, null);
+
+    assertSame(report, result);
   }
 }

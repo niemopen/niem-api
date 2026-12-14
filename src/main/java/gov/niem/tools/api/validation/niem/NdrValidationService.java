@@ -466,7 +466,7 @@ public class NdrValidationService {
             line = this.readRequiredLine(reader, "failed assertion message");
             String message = line;
 
-            result.message = message.replace("      <svrl:text>", "").replace("</svrl:text>", "");
+            result.message = this.extractSvrlText(message);
             result.comment = "";
             test.results.add(result);
             this.getLocation(result, expression, document, xpath);
@@ -486,7 +486,7 @@ public class NdrValidationService {
             result.status = Status.warning;
             test.severity = Severity.warning;
             result.message = "";
-            result.comment = comment.replace("      <svrl:text>", "").replace("</svrl:text>", "");
+            result.comment = this.extractSvrlText(comment);
             test.results.add(result);
             this.getLocation(result, expression, document, xpath);
           }
@@ -701,6 +701,17 @@ public class NdrValidationService {
       default:
         return "";
     }
+  }
+
+  /**
+   * Removes an SVRL text wrapper while preserving the finding text itself.
+   *
+   * @param line serialized SVRL text element
+   * @return text content without formatter whitespace or SVRL markup
+   */
+  private String extractSvrlText(String line) {
+    String text = line.replaceFirst("^\\s*<svrl:text(?:\\s[^>]*)?>", "");
+    return text.replaceFirst("</svrl:text>\\s*$", "");
   }
 
   private void getLocation(TestResult result, String location, Document document, XPath xpath)

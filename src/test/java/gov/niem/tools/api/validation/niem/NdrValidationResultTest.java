@@ -122,7 +122,7 @@ public class NdrValidationResultTest {
         "   <svrl:fired-rule context=\"xs:schema\"/>",
          "   <svrl:failed-assert>",
          "      location=\"/xs:schema\">",
-         "      <svrl:text>Test finding</svrl:text>",
+         "        <svrl:text xmlns:svrl=\"http://purl.oclc.org/dsdl/svrl\">Test finding</svrl:text>  ",
          "</svrl:failed-assert>",
          "   <svrl:successful-report>",
          "      role=\"warning\"",
@@ -143,6 +143,7 @@ public class NdrValidationResultTest {
     assertTrue(tests.get(0).ran);
     assertTrue(tests.get(0).runtime >= 0F);
     assertEquals(2, tests.get(0).results.size());
+    assertEquals("Test finding", tests.get(0).results.get(0).message);
     assertEquals("", tests.get(0).results.get(1).message);
     assertEquals("", tests.get(0).results.get(0).entity);
     assertTrue(tests.stream().flatMap(test -> test.results.stream())

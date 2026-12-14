@@ -49,23 +49,42 @@ public class TestResult {
   public String comment;
   public String problemValue;
 
+  /**
+   * Creates an unset result for a test identifier.
+   *
+   * @param testId owning test identifier
+   */
   public TestResult(String testId) {
     this.testId = testId;
-  }
-
-  public TestResult(String testId, String label) {
-    this.testId = testId;
-    this.entity = label;
+    this.status = Status.unset;
   }
 
   /**
-   * Creates a new TestResult object with the given values.
+   * Creates an unset result with an entity label.
+   *
+   * @param testId owning test identifier
+   * @param label result entity label
+   */
+  public TestResult(String testId, String label) {
+    this.testId = testId;
+    this.entity = label;
+    this.status = Status.unset;
+  }
+
+  /**
+   * Creates an unset result with entity and problem-value metadata.
+   *
+   * @param testId owning test identifier
+   * @param label result entity label
+   * @param prefix namespace prefix for the entity
+   * @param problemValue value associated with the finding
    */
   public TestResult(String testId, String label, String prefix, String problemValue) {
     this.testId = testId;
     this.entity = label;
     this.prefix = prefix;
     this.problemValue = problemValue;
+    this.status = Status.unset;
   }
 
   public void setLine(int line) {

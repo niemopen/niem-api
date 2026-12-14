@@ -95,4 +95,18 @@ public class TestReportTest {
     test.endTest();
     assertEquals(0F, test.runtime, 0.0001F);
   }
+
+  /**
+   * Initializes explicit result constructors with the documented unset status.
+   */
+  @Test
+  public void initializesConstructedResultStatus() {
+    TestResult identifierOnly = new TestResult("validate-xsd");
+    TestResult labeled = new TestResult("validate-xsd", "Schema");
+    TestResult detailed = new TestResult("validate-xsd", "Schema", "xs", "value");
+
+    assertEquals(TestResult.Status.unset, identifierOnly.status);
+    assertEquals(TestResult.Status.unset, labeled.status);
+    assertEquals(TestResult.Status.unset, detailed.status);
+  }
 }

@@ -109,4 +109,20 @@ public class TestReportTest {
     assertEquals(TestResult.Status.unset, labeled.status);
     assertEquals(TestResult.Status.unset, detailed.status);
   }
+
+  /**
+   * Counts ran tests with no meaningful result rows as passed.
+   */
+  @Test
+  public void countsRanTestsWithOnlyNullResultsAsPassed() {
+    gov.niem.tools.api.validation.Test test =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+    test.ran = true;
+    test.results.add(null);
+
+    TestReport report = new TestReport();
+    report.tests.add(test);
+
+    assertEquals(1, report.getPassed());
+  }
 }

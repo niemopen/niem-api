@@ -85,7 +85,8 @@ public class TestReport {
     }
     count += this.tests.stream()
         .filter(test -> test != null && test.ran
-            && (test.results == null || test.results.isEmpty()))
+            && (test.results == null
+                || test.results.stream().noneMatch(testResult -> testResult != null)))
         .count();
     return count;
   }

@@ -338,13 +338,15 @@ public class ValidationController {
         testsById.put(testId, test);
       }
       else {
-        if (existingTest.results == null) {
-          existingTest.results = new LinkedList<>();
+        if (existingTest != test) {
+          if (existingTest.results == null) {
+            existingTest.results = new LinkedList<>();
+          }
+          if (test.results != null) {
+            existingTest.results.addAll(test.results);
+          }
+          mergeTestMetadata(existingTest, test);
         }
-        if (test.results != null) {
-          existingTest.results.addAll(test.results);
-        }
-        mergeTestMetadata(existingTest, test);
       }
     }
 

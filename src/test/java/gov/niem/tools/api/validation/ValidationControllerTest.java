@@ -100,6 +100,10 @@ public class ValidationControllerTest {
         new gov.niem.tools.api.validation.Test("validate-xsd");
     test.ran = true;
     test.runtime = 1.5F;
+    test.results = new LinkedList<>();
+    TestResult result = new TestResult(test.id);
+    result.status = TestResult.Status.error;
+    test.results.add(result);
 
     TestReport report = new TestReport();
     report.tests.add(test);
@@ -108,6 +112,7 @@ public class ValidationControllerTest {
     ValidationController.normalizeResults(report);
 
     assertEquals(1.5F, report.tests.get(0).runtime, 0.0001F);
+    assertEquals(1, report.tests.get(0).results.size());
   }
 
   /**

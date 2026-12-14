@@ -146,4 +146,43 @@ public class NdrValidationResultTest {
     assertTrue(tests.stream().flatMap(test -> test.results.stream())
         .allMatch(result -> result.comment != null));
   }
+
+  /**
+   * Reports an explicit empty NDR 6.0 mapping as a legacy-only rule.
+   */
+  @org.junit.jupiter.api.Test
+  public void reportsEmptyNdrSixMapping() throws Exception {
+    Path schema = tempDir.resolve("schema.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " targetNamespace=\"urn:test\"/>");
+    Path svrl = tempDir.resolve("empty-mapping-results.xml");
+    Files.writeString(svrl, String.join("\n",
+        "   <svrl:active-pattern ",
+        "   id=\"rule_5-1\"",
+        "   name=\"Legacy rule\"",
+        "   <svrl:failed-assert>",
+        "      location=\"/xs:schema\">",
+        "      <svrl:text>Test finding</svrl:text>",
+        "</svrl:failed-assert>",
+        "</svrl:schematron-output>"));
+
+    List<Test> tests = this.processResults(svrl, schema, "6.0-ref");
+
+    assertEquals(1, tests.size());
+    assertEquals("rule_5-1 [NDR 5.0-only rule]", tests.get(0).ruleNumber);
+    assertEquals(TestResult.Status.error, tests.get(0).status);
+  }
+
+  /**
+   * Invokes the private SVRL parser with a minimal document fixture.
+   */
+  @SuppressWarnings("unchecked")
+  private List<Test> processResults(Path svrl, Path schema, String ndrKey) throws Exception {
+    NdrValidationService service = new NdrValidationService();
+    Method processResults = NdrValidationService.class.getDeclaredMethod("processResults",
+        File.class, String.class, String.class, Document.class, XPath.class);
+    processResults.setAccessible(true);
+    return (List<Test>) processResults.invoke(service, svrl.toFile(), "schema.xsd", ndrKey,
+        ValidationUtils.getDocument(schema.toFile()), ValidationUtils.getXpath());
+  }
 }

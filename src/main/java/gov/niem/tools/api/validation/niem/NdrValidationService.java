@@ -488,11 +488,7 @@ public class NdrValidationService {
           // Temporary special processing for 6.0 rules.  Structural SVRL nodes such as
           // fired-rule do not create findings and must not receive mapped-rule comments.
           if (result.status != Status.unset && ndrKey.startsWith("6.0")) {
-            if (updatedRuleNumbers == null) {
-              // 5.0 rule number did not map to 6.0 rule set
-              test.ruleNumber += " [NDR 5.0-only rule]";
-            }
-            else if (updatedRuleNumbers.length > 1) {
+            if (updatedRuleNumbers != null && updatedRuleNumbers.length > 1) {
               // Note the additional 6.0 rule numbers when one 5.0 rule maps to multiple 6.0 rules
               String[] remainingRuleNumbers = Arrays.copyOfRange(updatedRuleNumbers,
                   1, updatedRuleNumbers.length);
@@ -502,6 +498,12 @@ public class NdrValidationService {
           }
 
           line = reader.readLine();
+        }
+
+        if (ndrKey.startsWith("6.0")
+            && (updatedRuleNumbers == null || updatedRuleNumbers.length == 0)) {
+          // 5.0 rule number did not map to 6.0 rule set.
+          test.ruleNumber += " [NDR 5.0-only rule]";
         }
 
         if (test.results.isEmpty()) {

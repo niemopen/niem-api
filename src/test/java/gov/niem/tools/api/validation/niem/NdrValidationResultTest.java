@@ -174,6 +174,41 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Merges findings from legacy rules that map to one NDR 6.0 rule in input order.
+   */
+  @org.junit.jupiter.api.Test
+  public void mergesMappedRuleFindingsDeterministically() throws Exception {
+    Test first = this.ruleTest("validate-ndr-rule_09-15", "first description", "first");
+    Test second = this.ruleTest("validate-ndr-rule_09-15", "second description", "second");
+
+    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
+        List.class);
+    mergeResults.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
+        List.of(first, second));
+
+    assertEquals(1, merged.size());
+    assertEquals("first description", merged.get(0).description);
+    assertEquals(List.of("first", "second"), merged.get(0).results.stream()
+        .map(result -> result.message).toList());
+  }
+
+  /**
+   * Builds a ran NDR rule test with one diagnostic result.
+   */
+  private Test ruleTest(String id, String description, String message) {
+    Test test = new Test(id, description);
+    test.ran = true;
+    test.results = new LinkedList<>();
+    TestResult result = new TestResult(id);
+    result.status = TestResult.Status.error;
+    result.message = message;
+    test.results.add(result);
+    return test;
+  }
+
+  /**
    * Invokes the private SVRL parser with a minimal document fixture.
    */
   @SuppressWarnings("unchecked")

@@ -603,8 +603,8 @@ public class NdrValidationService {
           .toList();
 
       Optional<Test> ranTest = filteredTests.stream()
-          .filter(test -> test.ran == true)
-          .findAny();
+          .filter(test -> test.ran)
+          .findFirst();
 
       if (ranTest.isPresent()) {
         List<TestResult> testResults = new LinkedList<>();

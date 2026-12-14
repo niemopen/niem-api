@@ -109,4 +109,34 @@ public class ValidationControllerTest {
 
     assertEquals(1.5F, report.tests.get(0).runtime, 0.0001F);
   }
+
+  /**
+   * Preserves separate tests when validators omit their test identifiers.
+   */
+  @Test
+  public void doesNotMergeTestsWithoutIds() {
+    gov.niem.tools.api.validation.Test first =
+        new gov.niem.tools.api.validation.Test((String) null);
+    first.results = new LinkedList<>();
+    TestResult firstResult = new TestResult(null);
+    firstResult.status = TestResult.Status.error;
+    first.results.add(firstResult);
+
+    gov.niem.tools.api.validation.Test second =
+        new gov.niem.tools.api.validation.Test((String) null);
+    second.results = new LinkedList<>();
+    TestResult secondResult = new TestResult(null);
+    secondResult.status = TestResult.Status.warning;
+    second.results.add(secondResult);
+
+    TestReport report = new TestReport();
+    report.tests.add(first);
+    report.tests.add(second);
+
+    ValidationController.normalizeResults(report);
+
+    assertEquals(2, report.tests.size());
+    assertEquals(1, report.tests.get(0).results.size());
+    assertEquals(1, report.tests.get(1).results.size());
+  }
 }

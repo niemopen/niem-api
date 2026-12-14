@@ -323,11 +323,16 @@ public class ValidationController {
     }
 
     Map<String, Test> testsById = new LinkedHashMap<>();
+    List<Test> testsWithoutId = new LinkedList<>();
     for (Test test : testReport.tests) {
       if (test == null) {
         continue;
       }
       String testId = test.id;
+      if (testId == null) {
+        testsWithoutId.add(test);
+        continue;
+      }
       Test existingTest = testsById.get(testId);
       if (existingTest == null) {
         testsById.put(testId, test);
@@ -344,6 +349,7 @@ public class ValidationController {
     }
 
     List<Test> testList = new LinkedList<>(testsById.values());
+    testList.addAll(testsWithoutId);
     Collections.sort(testList,
         Comparator.comparing(Test::getId, Comparator.nullsFirst(String::compareTo)));
     testReport.tests = testList;

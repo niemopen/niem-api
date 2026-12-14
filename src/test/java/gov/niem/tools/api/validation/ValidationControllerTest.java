@@ -173,4 +173,30 @@ public class ValidationControllerTest {
     assertEquals(1, report.tests.get(0).results.size());
     assertEquals(1, report.tests.get(1).results.size());
   }
+
+  /**
+   * Preserves separate tests when validators provide blank test identifiers.
+   */
+  @Test
+  public void doesNotMergeTestsWithBlankIds() {
+    gov.niem.tools.api.validation.Test first =
+        new gov.niem.tools.api.validation.Test("");
+    first.results = new LinkedList<>();
+    first.results.add(new TestResult(""));
+
+    gov.niem.tools.api.validation.Test second =
+        new gov.niem.tools.api.validation.Test("   ");
+    second.results = new LinkedList<>();
+    second.results.add(new TestResult("   "));
+
+    TestReport report = new TestReport();
+    report.tests.add(first);
+    report.tests.add(second);
+
+    ValidationController.normalizeResults(report);
+
+    assertEquals(2, report.tests.size());
+    assertEquals("", report.tests.get(0).id);
+    assertEquals("   ", report.tests.get(1).id);
+  }
 }

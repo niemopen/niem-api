@@ -329,7 +329,7 @@ public class ValidationController {
         continue;
       }
       String testId = test.id;
-      if (testId == null) {
+      if (isBlank(testId)) {
         testsWithoutId.add(test);
         continue;
       }

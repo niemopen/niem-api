@@ -583,6 +583,8 @@ public class NdrValidationService {
     test.results.add(result);
     test.status = Status.passed;
     test.severity = Severity.info;
+    test.comments = "Validation succeeded";
+    test.ran = true;
   }
 
   /**

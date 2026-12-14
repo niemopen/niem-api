@@ -38,6 +38,8 @@ public class NdrValidationResultTest {
 
     assertEquals(TestResult.Status.passed, ruleTest.status);
     assertEquals(Test.Severity.info, ruleTest.severity);
+    assertEquals("Validation succeeded", ruleTest.comments);
+    assertTrue(ruleTest.ran);
     assertEquals(1, ruleTest.results.size());
     assertEquals(TestResult.Status.passed, ruleTest.results.get(0).status);
     assertEquals("schema.xsd", ruleTest.results.get(0).location);

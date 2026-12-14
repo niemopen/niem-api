@@ -61,4 +61,21 @@ public class TestReportTest {
     assertEquals(0, test.countInfo());
     assertEquals(0, test.countPassed());
   }
+
+  /**
+   * Initializes result collections for tests created through explicit constructors.
+   */
+  @Test
+  public void initializesConstructedTestResults() {
+    gov.niem.tools.api.validation.Test identifiedTest =
+        new gov.niem.tools.api.validation.Test("validate-xsd");
+    gov.niem.tools.api.validation.Test describedTest =
+        new gov.niem.tools.api.validation.Test("validate-xml", "Validate XML instances");
+
+    identifiedTest.results.add(new TestResult(identifiedTest.id));
+    describedTest.results.add(new TestResult(describedTest.id));
+
+    assertEquals(1, identifiedTest.results.size());
+    assertEquals(1, describedTest.results.size());
+  }
 }

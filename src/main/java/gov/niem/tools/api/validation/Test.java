@@ -62,13 +62,26 @@ public class Test {
   @Builder.Default
   public List<TestResult> results = new LinkedList<TestResult>();
 
+  /**
+   * Creates a test with an identifier and an empty result collection.
+   *
+   * @param id test identifier
+   */
   public Test(String id) {
     this.id = id;
+    this.results = new LinkedList<>();
   }
 
+  /**
+   * Creates a described test with an empty result collection.
+   *
+   * @param id test identifier
+   * @param description test description
+   */
   public Test(String id, String description) {
     this.id = id;
     this.description = description;
+    this.results = new LinkedList<>();
   }
 
   /**

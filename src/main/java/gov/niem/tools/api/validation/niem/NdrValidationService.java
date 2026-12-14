@@ -383,7 +383,7 @@ public class NdrValidationService {
       String line = reader.readLine();
 
       while (line != null) {
-        if (!line.startsWith("   <svrl:active-pattern ")) {
+        if (!this.isSvrlElement(line, "active-pattern")) {
           line = reader.readLine();
           continue;
         }
@@ -445,7 +445,7 @@ public class NdrValidationService {
         // Results
         line = reader.readLine();
 
-        while (line != null && !line.startsWith("   <svrl:active-pattern ")) {
+        while (line != null && !this.isSvrlElement(line, "active-pattern")) {
 
           TestResult result = new TestResult(test.id);
           result.location = filename;
@@ -455,7 +455,7 @@ public class NdrValidationService {
 
           String expression = "";
 
-          if (line.startsWith("   <svrl:failed-assert")) {
+          if (this.isSvrlElement(line, "failed-assert")) {
             // Report error
             result.status = Status.error;
             test.severity = Severity.error;
@@ -471,7 +471,7 @@ public class NdrValidationService {
             test.results.add(result);
             this.getLocation(result, expression, document, xpath);
           }
-          else if (line.startsWith("   <svrl:successful-report")) {
+          else if (this.isSvrlElement(line, "successful-report")) {
             // Report warning
             line = this.readRequiredLine(reader, "successful report role");
             // String role = line;
@@ -550,6 +550,22 @@ public class NdrValidationService {
       throw new IOException("Malformed SVRL output: missing " + description);
     }
     return line;
+  }
+
+  /**
+   * Checks whether a serialized SVRL line starts with the requested opening element.
+   *
+   * @param line serialized SVRL line
+   * @param element local SVRL element name
+   * @return true when the line contains the requested opening element
+   */
+  private boolean isSvrlElement(String line, String element) {
+    if (line == null) {
+      return false;
+    }
+    String prefix = "<svrl:" + element;
+    String trimmed = line.trim();
+    return trimmed.startsWith(prefix);
   }
 
   /**

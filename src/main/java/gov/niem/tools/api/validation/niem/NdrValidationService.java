@@ -430,7 +430,12 @@ public class NdrValidationService {
             + String.format("%02d", minorDigit);
 
         test.ruleNumber = ruleId;
-        test.ruleUrl = this.getRuleUrl(ndrKey, ruleId);
+        String ruleUrlKey = ndrKey;
+        if (ndrKey.startsWith("6.0")
+            && (updatedRuleNumbers == null || updatedRuleNumbers.length == 0)) {
+          ruleUrlKey = "5.0-" + ndrKey.substring(ndrKey.indexOf('-') + 1);
+        }
+        test.ruleUrl = this.getRuleUrl(ruleUrlKey, ruleId);
         test.results = new LinkedList<>();
         test.ran = true;
         test.description = ruleTitle;

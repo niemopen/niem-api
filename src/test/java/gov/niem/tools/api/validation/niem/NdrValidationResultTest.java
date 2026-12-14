@@ -173,6 +173,7 @@ public class NdrValidationResultTest {
 
     assertEquals(1, tests.size());
     assertEquals("rule_5-1", tests.get(0).ruleNumber);
+    assertTrue(tests.get(0).ruleUrl.contains("naming-and-design-rules/5.0/"));
     assertTrue(tests.get(0).notes.endsWith("NDR 5.0-only rule."));
     assertEquals(TestResult.Status.error, tests.get(0).status);
   }

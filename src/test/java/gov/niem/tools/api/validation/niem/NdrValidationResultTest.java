@@ -171,7 +171,8 @@ public class NdrValidationResultTest {
     List<Test> tests = this.processResults(svrl, schema, "6.0-ref");
 
     assertEquals(1, tests.size());
-    assertEquals("rule_5-1 [NDR 5.0-only rule]", tests.get(0).ruleNumber);
+    assertEquals("rule_5-1", tests.get(0).ruleNumber);
+    assertTrue(tests.get(0).notes.endsWith("NDR 5.0-only rule."));
     assertEquals(TestResult.Status.error, tests.get(0).status);
   }
 

@@ -502,8 +502,8 @@ public class NdrValidationService {
 
         if (ndrKey.startsWith("6.0")
             && (updatedRuleNumbers == null || updatedRuleNumbers.length == 0)) {
-          // 5.0 rule number did not map to 6.0 rule set.
-          test.ruleNumber += " [NDR 5.0-only rule]";
+          // 5.0 rule number did not map to 6.0 rule set. Keep ruleNumber stable for clients.
+          test.notes += " NDR 5.0-only rule.";
         }
 
         if (test.results.isEmpty()) {

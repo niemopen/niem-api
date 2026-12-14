@@ -141,6 +141,7 @@ public class NdrValidationResultTest {
 
     assertEquals(1, tests.size());
     assertTrue(tests.get(0).ran);
+    assertTrue(tests.get(0).runtime >= 0F);
     assertEquals(2, tests.get(0).results.size());
     assertEquals("", tests.get(0).results.get(1).message);
     assertEquals("", tests.get(0).results.get(0).entity);

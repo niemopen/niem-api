@@ -412,6 +412,7 @@ public class NdrValidationService {
         }
 
         Test test = new Test("validate-ndr-" + ruleId);
+        test.startTest();
 
         // Fix inconsistent rule number formatting
         test.id = test.id.replace("rule1", "rule_1");
@@ -517,6 +518,8 @@ public class NdrValidationService {
         else {
           NdrValidationService.updateTestMetadata(test);
         }
+
+        test.endTest();
 
         // if (test.countErrors() > 0 || test.countWarnings() > 0) {
         tests.add(test);

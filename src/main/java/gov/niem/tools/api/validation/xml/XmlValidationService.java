@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.xml.transform.Source;
@@ -415,12 +416,26 @@ public class XmlValidationService {
   }
 
   /**
-   * Performs archive-local XML Catalog graph and schema checks.
+   * Validates an extracted XML catalog and its archive-local resources.
+   *
+   * @param rootCatalog selected XML Catalog entry point
+   * @param archivePath root directory containing the extracted archive
+   * @return structural, path, namespace, and coverage checks
+   * @throws Exception when the catalog cannot be parsed or inspected
    */
-  private List<Test> validateXmlCatalogArchive(File rootCatalog, Path archivePath)
+  public List<Test> validateXmlCatalogArchive(File rootCatalog, Path archivePath)
       throws Exception {
+    if (rootCatalog == null || archivePath == null) {
+      throw new BadRequestException("XML Catalog and archive path are required.");
+    }
+    Path normalizedArchive = archivePath.toAbsolutePath().normalize();
+    Path normalizedRootCatalog = rootCatalog.toPath().toAbsolutePath().normalize();
+    if (!Files.isDirectory(normalizedArchive) || !Files.isRegularFile(normalizedRootCatalog)
+        || !normalizedRootCatalog.startsWith(normalizedArchive)) {
+      throw new BadRequestException("XML Catalog must be located inside the archive.");
+    }
     List<Test> tests = new LinkedList<>();
-    tests.add(this.validateXmlCatalog(rootCatalog));
+    tests.add(this.validateXmlCatalog(normalizedRootCatalog.toFile()));
 
     Test targetTest = this.createArchiveCatalogTest("xml_catalog_target_resolution",
         "Validate XML Catalog schema targets");
@@ -433,23 +448,23 @@ public class XmlValidationService {
     Map<String, Path> mappings = new java.util.LinkedHashMap<>();
     Set<Path> reachableSchemas = new HashSet<>();
     Set<Path> visitedCatalogs = new HashSet<>();
-    this.inspectCatalog(rootCatalog.toPath(), archivePath, visitedCatalogs, mappings,
+    this.inspectCatalog(normalizedRootCatalog, normalizedArchive, visitedCatalogs, mappings,
         reachableSchemas, targetTest, nextCatalogTest, namespaceTest);
 
-    List<Path> schemaPaths = FileUtils.getFilePathsFromDirWithExtension(archivePath, ".xsd");
+    List<Path> schemaPaths = FileUtils.getFilePathsFromDirWithExtension(normalizedArchive, ".xsd");
     for (Path schemaPath : schemaPaths) {
       if (!reachableSchemas.contains(schemaPath.toAbsolutePath().normalize())) {
         TestResult result = new TestResult(coverageTest.id);
         result.status = Status.info;
         result.message = "Schema is not directly mapped by the supplied XML Catalog.";
-        result.location = this.archiveRelativePath(archivePath, schemaPath);
+        result.location = this.archiveRelativePath(normalizedArchive, schemaPath);
         result.evaluationState = Test.EvaluationState.evaluated;
         result.reasonCode = "xml_catalog_schema_omission";
         coverageTest.results.add(result);
       }
     }
     if (coverageTest.results.isEmpty()) {
-      this.addPassedArchiveResult(coverageTest, rootCatalog.getName());
+      this.addPassedArchiveResult(coverageTest, normalizedRootCatalog.getFileName().toString());
     }
     else {
       coverageTest.status = Status.info;
@@ -484,12 +499,17 @@ public class XmlValidationService {
         "urn:oasis:names:tc:entity:xmlns:xml:catalog", "uri");
     for (int index = 0; index < uriNodes.getLength(); index++) {
       Element uri = (Element) uriNodes.item(index);
-      String name = uri.getAttribute("name");
+      final String name = uri.getAttribute("name");
       String value = uri.getAttribute("uri");
       Path target = this.resolveArchiveTarget(normalizedCatalog, value, archivePath);
       if (target == null || !Files.isRegularFile(target)) {
         this.addArchiveError(targetTest, "XML Catalog target is missing or unsafe.", value,
             target == null ? "xml_catalog_archive_escape" : "xml_catalog_missing_target");
+        continue;
+      }
+      if (!target.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".xsd")) {
+        this.addArchiveError(namespaceTest, "XML Catalog target is not an XSD schema.", value,
+            "xml_catalog_invalid_target");
         continue;
       }
       reachableSchemas.add(target.toAbsolutePath().normalize());

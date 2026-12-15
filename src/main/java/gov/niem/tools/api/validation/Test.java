@@ -193,7 +193,9 @@ public class Test {
     for (TestResult result : this.results) {
       if (result != null) {
         result.evaluationState = this.evaluationState;
-        result.reasonCode = this.reasonCode;
+        if (this.reasonCode != null) {
+          result.reasonCode = this.reasonCode;
+        }
       }
     }
   }

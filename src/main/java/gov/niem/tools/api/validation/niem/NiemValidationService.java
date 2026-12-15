@@ -102,8 +102,23 @@ public class NiemValidationService {
       // TODO: [TEST] If no sample instances, validate XSDs only
       this.testXsdValidation(tests, xsdFileArray);
 
-      // Validate XML catalogs
-      this.testXmlCatalogsValidation(tests, files);
+      // Validate XML catalogs and their archive-local targets.
+      List<File> xmlCatalogFiles = this.findFilenameList(files, "xml-catalog.xml");
+      if (xmlCatalogFiles.size() == 1) {
+        try {
+          tests.addAll(this.xmlValidationService.validateXmlCatalogArchive(
+              xmlCatalogFiles.get(0), tempPath));
+        }
+        catch (SAXException exception) {
+          this.testXmlCatalogsValidation(tests, files);
+        }
+        catch (Exception exception) {
+          this.testXmlCatalogsValidation(tests, files);
+        }
+      }
+      else {
+        this.testXmlCatalogsValidation(tests, files);
+      }
 
       // Run NDR validation
       try {
@@ -123,8 +138,6 @@ public class NiemValidationService {
             "Validate XML schemas against NDR conformance rules", Status.error,
             "Unable to run NDR validation.", exception.getLocalizedMessage());
       }
-
-      // TODO: [TEST] Resolve XML catalog paths and URIs
 
       // TODO: [Test] Check for required artifacts
 

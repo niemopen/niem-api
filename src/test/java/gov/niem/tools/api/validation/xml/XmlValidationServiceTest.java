@@ -363,6 +363,84 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Validates catalog targets and coverage within an extracted archive.
+   */
+  @Test
+  public void validatesExtractedXmlCatalogArchive() throws Exception {
+    Path archivePath = Files.createTempDirectory("catalog-archive-");
+    try {
+      Path schemaPath = archivePath.resolve("xsd/person.xsd");
+      Files.createDirectories(schemaPath.getParent());
+      Files.writeString(schemaPath, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+          + " targetNamespace=\"urn:person\"/>");
+      Path catalogPath = archivePath.resolve("catalog/xml-catalog.xml");
+      Files.createDirectories(catalogPath.getParent());
+      Files.writeString(catalogPath, catalog("urn:person", "../xsd/person.xsd"));
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          xmlValidationService.validateXmlCatalogArchive(catalogPath.toFile(), archivePath);
+
+      assertEquals(5, tests.size());
+      assertTrue(tests.stream().allMatch(test -> test.countErrors() == 0), tests.toString());
+      assertTrue(tests.stream().anyMatch(test -> "xml_catalog_schema_coverage".equals(test.id)));
+    }
+    finally {
+      deleteTree(archivePath);
+    }
+  }
+
+  /**
+   * Reports catalog targets that escape the extracted archive.
+   */
+  @Test
+  public void rejectsExtractedXmlCatalogArchiveEscape() throws Exception {
+    Path archivePath = Files.createTempDirectory("catalog-archive-");
+    try {
+      Path catalogPath = archivePath.resolve("xml-catalog.xml");
+      Files.writeString(catalogPath, catalog("urn:person", "../outside.xsd"));
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          xmlValidationService.validateXmlCatalogArchive(catalogPath.toFile(), archivePath);
+
+      gov.niem.tools.api.validation.Test targetTest = tests.stream()
+          .filter(test -> "xml_catalog_target_resolution".equals(test.id))
+          .findFirst().orElseThrow();
+      assertEquals(1, targetTest.countErrors());
+      assertEquals("xml_catalog_archive_escape", targetTest.results.get(0).reasonCode);
+    }
+    finally {
+      deleteTree(archivePath);
+    }
+  }
+
+  /**
+   * Reports catalog mappings whose schema target namespace does not match the catalog name.
+   */
+  @Test
+  public void rejectsXmlCatalogNamespaceMismatch() throws Exception {
+    Path archivePath = Files.createTempDirectory("catalog-archive-");
+    try {
+      Path schemaPath = archivePath.resolve("person.xsd");
+      Files.writeString(schemaPath, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+          + " targetNamespace=\"urn:actual\"/>");
+      Path catalogPath = archivePath.resolve("xml-catalog.xml");
+      Files.writeString(catalogPath, catalog("urn:declared", "person.xsd"));
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          xmlValidationService.validateXmlCatalogArchive(catalogPath.toFile(), archivePath);
+
+      gov.niem.tools.api.validation.Test namespaceTest = tests.stream()
+          .filter(test -> "xml_catalog_schema_namespace_matching".equals(test.id))
+          .findFirst().orElseThrow();
+      assertEquals(1, namespaceTest.countErrors());
+      assertEquals("xml_catalog_namespace_mismatch", namespaceTest.results.get(0).reasonCode);
+    }
+    finally {
+      deleteTree(archivePath);
+    }
+  }
+
+  /**
    * Verifies that XML validation does not resolve an external document type declaration.
    */
   @Test
@@ -470,6 +548,32 @@ public class XmlValidationServiceTest {
 
     return tests;
 
+  }
+
+  /**
+   * Creates a minimal OASIS XML Catalog document.
+   */
+  private String catalog(String name, String uri) {
+    return "<catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\">"
+        + "<uri name=\"" + name + "\" uri=\"" + uri + "\"/></catalog>";
+  }
+
+  /**
+   * Removes a temporary archive tree after an archive-local validation test.
+   */
+  private void deleteTree(Path root) throws IOException {
+    if (root != null && Files.exists(root)) {
+      try (java.util.stream.Stream<Path> paths = Files.walk(root)) {
+        paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+          try {
+            Files.deleteIfExists(path);
+          }
+          catch (IOException exception) {
+            throw new RuntimeException(exception);
+          }
+        });
+      }
+    }
   }
 
 }

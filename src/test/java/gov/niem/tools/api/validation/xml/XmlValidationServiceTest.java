@@ -5,11 +5,13 @@ import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -27,6 +29,32 @@ import org.xml.sax.SAXException;
 public class XmlValidationServiceTest {
 
   private final XmlValidationService xmlValidationService = new XmlValidationService();
+
+  /**
+   * Handles absent XML test arrays and incomplete result rows while renaming a test.
+   */
+  @Test
+  public void renamesXmlTestWithoutNullPointerFailures() throws Exception {
+    Method getXmlTest = XmlValidationService.class.getDeclaredMethod("getXmlTest",
+        gov.niem.tools.api.validation.Test[].class, String.class, String.class);
+    getXmlTest.setAccessible(true);
+
+    assertNull(getXmlTest.invoke(xmlValidationService, new Object[] {null, "id", "description"}));
+
+    gov.niem.tools.api.validation.Test test =
+        new gov.niem.tools.api.validation.Test("old-id");
+    test.results.add(null);
+    test.results.add(new TestResult("old-id"));
+    Object renamed = getXmlTest.invoke(xmlValidationService, new Object[] {
+      new gov.niem.tools.api.validation.Test[] {
+        new gov.niem.tools.api.validation.Test("xsd"), test
+      }, "new-id", "description"
+    });
+
+    assertEquals(test, renamed);
+    assertEquals("new-id", test.id);
+    assertEquals("new-id", test.results.get(1).testId);
+  }
 
   /**
    * Test XML schema validation of a single, small, valid XSD file

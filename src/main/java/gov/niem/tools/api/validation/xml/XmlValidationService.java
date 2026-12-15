@@ -339,7 +339,7 @@ public class XmlValidationService {
    * Returns the XML validation test or null.
    */
   private Test getXmlTest(Test[] tests) {
-    if (tests.length == 2) {
+    if (tests != null && tests.length == 2) {
       return tests[1];
     }
     return null;
@@ -356,8 +356,12 @@ public class XmlValidationService {
     }
     xmlTest.id = testId;
     xmlTest.description = description;
-    for (TestResult result : xmlTest.results) {
-      result.testId = testId;
+    if (xmlTest.results != null) {
+      for (TestResult result : xmlTest.results) {
+        if (result != null) {
+          result.testId = testId;
+        }
+      }
     }
     return xmlTest;
   }

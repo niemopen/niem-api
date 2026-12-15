@@ -647,27 +647,27 @@ public class NdrValidationService {
       Optional<Test> ranTest = filteredTests.stream()
           .filter(test -> test.ran)
           .findFirst();
+      Test resultTest = ranTest.orElse(filteredTests.get(0));
 
-      if (ranTest.isPresent()) {
-        List<TestResult> testResults = new LinkedList<>();
-        float runtime = 0F;
-        Set<Test> seenTests = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (Test currentTest : filteredTests) {
-          if (!seenTests.add(currentTest)) {
-            continue;
-          }
-          if (currentTest.results != null) {
-            testResults.addAll(currentTest.results);
-          }
-          if (currentTest.ran) {
-            runtime += currentTest.runtime;
-          }
+      List<TestResult> testResults = new LinkedList<>();
+      float runtime = 0F;
+      Set<Test> seenTests = Collections.newSetFromMap(new IdentityHashMap<>());
+      for (Test currentTest : filteredTests) {
+        if (!seenTests.add(currentTest)) {
+          continue;
         }
-        ranTest.get().results = testResults;
-        ranTest.get().runtime = runtime;
-        NdrValidationService.updateTestMetadata(ranTest.get());
-        mergedTests.add(ranTest.get());
+        if (currentTest.results != null) {
+          testResults.addAll(currentTest.results);
+        }
+        if (currentTest.ran) {
+          runtime += currentTest.runtime;
+        }
       }
+      resultTest.results = testResults;
+      resultTest.runtime = runtime;
+      resultTest.ran = ranTest.isPresent();
+      NdrValidationService.updateTestMetadata(resultTest);
+      mergedTests.add(resultTest);
 
     }
 

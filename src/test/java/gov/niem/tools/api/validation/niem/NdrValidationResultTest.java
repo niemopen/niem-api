@@ -290,6 +290,33 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Preserves skipped NDR rule tests when no grouped test was executed.
+   */
+  @org.junit.jupiter.api.Test
+  public void preservesSkippedNdrTestsDuringMerge() throws Exception {
+    Test skippedTest = new Test("validate-ndr-rule_09-15", "Skipped rule");
+    skippedTest.ran = false;
+    skippedTest.results = new LinkedList<>();
+    TestResult result = new TestResult(skippedTest.id);
+    result.status = TestResult.Status.warning;
+    result.message = "Rule was skipped";
+    skippedTest.results.add(result);
+
+    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
+        List.class);
+    mergeResults.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
+        List.of(skippedTest));
+
+    assertEquals(1, merged.size());
+    assertFalse(merged.get(0).ran);
+    assertEquals(TestResult.Status.warning, merged.get(0).status);
+    assertEquals(Test.Severity.warning, merged.get(0).severity);
+    assertEquals("Validation encountered warnings", merged.get(0).comments);
+  }
+
+  /**
    * Builds a ran NDR rule test with one diagnostic result.
    */
   private Test ruleTest(String id, String description, String message) {

@@ -7,7 +7,9 @@ import gov.niem.tools.api.core.utils.ZipUtils;
 import gov.niem.tools.api.validation.Test;
 import gov.niem.tools.api.validation.TestResult;
 import gov.niem.tools.api.validation.TestResult.Status;
-import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.base.ValidationResourcePaths;
+import gov.niem.tools.api.validation.base.ValidationUtils;
+import gov.niem.tools.api.validation.niem.ndr.NdrValidationService;
 import gov.niem.tools.api.validation.xml.XmlValidationService;
 
 import java.io.File;
@@ -177,7 +179,8 @@ public class NiemValidationService {
           xmlFile.getName());
     }
 
-    String xsdPathString = "validation/message-catalog/" + version.toString();
+    String xsdPathString = ValidationResourcePaths.NIEM_MESSAGE_CATALOG + "/"
+        + version.toString();
     Source[] xsdSources = ValidationUtils.getClasspathXsdSources(xsdPathString);
     Test test = xmlValidationService.validateXmlOnly(xmlFile, xsdSources, testId, description);
     return test;
@@ -227,7 +230,8 @@ public class NiemValidationService {
    */
   public Test validateCmf(File cmfFile) throws IOException, SAXException, BadRequestException {
     CmfUtils.checkVersion(cmfFile);
-    Source[] xsdSources = ValidationUtils.getClasspathXsdSources("validation/cmf/v1.0/model.xsd");
+    Source[] xsdSources = ValidationUtils.getClasspathXsdSources(
+        ValidationResourcePaths.NIEM_CMF + "/v1.0/model.xsd");
     String description = "Validate a CMF against the NIEM Common Model Format Specification";
     Test test = xmlValidationService.validateXmlOnly(cmfFile, xsdSources,
         "validate-cmf", description);

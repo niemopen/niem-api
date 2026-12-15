@@ -1,4 +1,4 @@
-package gov.niem.tools.api.validation;
+package gov.niem.tools.api.validation.base;
 
 import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.core.utils.FileUtils;

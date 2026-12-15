@@ -6,7 +6,7 @@
 
 # Assign request variables
 @url = {{baseUrl}}/validation/cmf/xml
-@dir = validation/xml/cmf
+@dir = validation/niem/cmf
 
 @pass_filename = CrashDriver-5.0.cmf.xml
 @pass_file = ../../{{dir}}/{{pass_filename}}

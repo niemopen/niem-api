@@ -88,4 +88,4 @@ Development and test profiles disable automatic Lucene indexing to avoid sharing
 
 The pinned CMFTool submodule supplies four Gradle projects. Its parent and nested commits are part of the effective API build and must be reviewed together when the dependency baseline changes.
 
-When changing CMF or CMFTool versions, review the bundled CMF schemas under `src/main/resources/validation/cmf`, the configured `app.cmf` and `app.cmftool` values, CMF fixtures, transformation output, and packaged-resource behavior together.
+When changing CMF or CMFTool versions, review the bundled CMF schemas under `src/main/resources/validation/niem/cmf`, the configured `app.cmf` and `app.cmftool` values, CMF fixtures, transformation output, and packaged-resource behavior together.

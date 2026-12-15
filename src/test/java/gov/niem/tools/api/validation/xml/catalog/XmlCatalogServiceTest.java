@@ -1,7 +1,8 @@
 
-package gov.niem.tools.api.validation.xml;
+package gov.niem.tools.api.validation.xml.catalog;
 
 import gov.niem.tools.api.core.exceptions.BadRequestException;
+import gov.niem.tools.api.validation.base.ValidationUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

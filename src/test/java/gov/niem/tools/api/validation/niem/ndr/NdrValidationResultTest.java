@@ -1,9 +1,10 @@
 
-package gov.niem.tools.api.validation.niem;
+package gov.niem.tools.api.validation.niem.ndr;
 
 import gov.niem.tools.api.validation.Test;
 import gov.niem.tools.api.validation.TestResult;
-import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.base.ValidationUtils;
+import gov.niem.tools.api.validation.niem.ndr.NdrValidationService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

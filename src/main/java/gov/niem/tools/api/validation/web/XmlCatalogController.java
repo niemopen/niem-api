@@ -1,8 +1,8 @@
 
-package gov.niem.tools.api.validation;
+package gov.niem.tools.api.validation.web;
 
 import gov.niem.tools.api.core.utils.ResponseUtils;
-import gov.niem.tools.api.validation.xml.XmlCatalogService;
+import gov.niem.tools.api.validation.xml.catalog.XmlCatalogService;
 
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;

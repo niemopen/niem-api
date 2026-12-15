@@ -1,8 +1,12 @@
-package gov.niem.tools.api.validation;
+package gov.niem.tools.api.validation.web;
 
 import gov.niem.tools.api.db.property.Property;
 import gov.niem.tools.api.db.type.Type;
+import gov.niem.tools.api.validation.Test;
+import gov.niem.tools.api.validation.TestReport;
 import gov.niem.tools.api.validation.TestReport.ResultsFormat;
+import gov.niem.tools.api.validation.TestResult;
+import gov.niem.tools.api.validation.base.ValidationService;
 import gov.niem.tools.api.validation.niem.NiemValidationService;
 import gov.niem.tools.api.validation.xml.XmlValidationService;
 

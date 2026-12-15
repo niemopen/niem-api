@@ -6,7 +6,8 @@ import gov.niem.tools.api.core.utils.ZipUtils;
 import gov.niem.tools.api.validation.Test;
 import gov.niem.tools.api.validation.TestResult;
 import gov.niem.tools.api.validation.TestResult.Status;
-import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.base.ValidationResourcePaths;
+import gov.niem.tools.api.validation.base.ValidationUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -330,7 +331,7 @@ public class XmlValidationService {
     Path tempPath = ValidationUtils.createTempFolder();
     try {
       File xsdFile = ValidationUtils.convertClassPathResourceToFile(tempPath,
-          "validation/catalog.xsd", "catalog.xsd");
+          ValidationResourcePaths.XML_CATALOG_SCHEMA, "catalog.xsd");
 
       // Validation should return two results: XSD validation and XML validation
       Test[] resultTests = this.validateXml(xmlFile, new File[] {xsdFile});

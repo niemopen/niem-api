@@ -49,7 +49,7 @@ The technical documentation index is [`docs/technical/README.md`](../docs/techni
 - `src/main/java/gov/niem/tools/api/transform/` contains model format transformation.
 - `src/main/java/gov/niem/tools/api/migrate/` contains CMF subset migration between stored model versions.
 - `src/main/java/gov/niem/tools/api/qa/` contains scoped, read-only persisted-model QA.
-- `src/main/java/gov/niem/tools/api/validation/` contains validation reports and XML, XSD, CMF, catalog, message-catalog, and NDR validation.
+- `src/main/java/gov/niem/tools/api/validation/` contains validation reports, base utilities, web adapters, generic XML and XML Catalog validation, and NIEM CMF, message-catalog, and NDR validation.
 - `src/test/resources/api_requests/` contains committed HTTP request examples grouped by endpoint family.
 - `libs/cmftool/` is a Git submodule mapped into four Gradle subprojects.
 - `db/`, `logs/`, `build/`, and `bin/` are local or generated artifacts and are ignored where applicable.

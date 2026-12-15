@@ -1,7 +1,7 @@
 package gov.niem.tools.api.validation.xml;
 
 import gov.niem.tools.api.core.utils.FileUtils;
-import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.base.ValidationUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

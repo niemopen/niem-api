@@ -1,12 +1,13 @@
-package gov.niem.tools.api.validation.niem;
+package gov.niem.tools.api.validation.niem.ndr;
 
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.validation.Test;
 import gov.niem.tools.api.validation.Test.Severity;
 import gov.niem.tools.api.validation.TestResult;
 import gov.niem.tools.api.validation.TestResult.Status;
-import gov.niem.tools.api.validation.ValidationUtils;
-import gov.niem.tools.api.validation.xml.XmlCatalogService;
+import gov.niem.tools.api.validation.base.ValidationResourcePaths;
+import gov.niem.tools.api.validation.base.ValidationUtils;
+import gov.niem.tools.api.validation.xml.catalog.XmlCatalogService;
 
 import jakarta.annotation.PostConstruct;
 import java.io.BufferedReader;
@@ -88,7 +89,7 @@ public class NdrValidationService {
     if (this.stylesheets.isEmpty()) {
       Path tempPath = FileUtils.createTempDir("validation-ndr");
       try {
-        ValidationUtils.copyClasspathFiles(tempPath, "validation/ndr");
+        ValidationUtils.copyClasspathFiles(tempPath, ValidationResourcePaths.NIEM_NDR);
 
         Map<String, XsltExecutable> loadedStylesheets = new HashMap<>();
         this.buildTransformer(tempPath, "3.0", "ref", loadedStylesheets);
@@ -134,7 +135,8 @@ public class NdrValidationService {
     if (Files.isRegularFile(resourcePath)) {
       return;
     }
-    ClassPathResource resource = new ClassPathResource("validation/ndr/" + filename);
+    ClassPathResource resource = new ClassPathResource(ValidationResourcePaths.NIEM_NDR
+        + "/" + filename);
     if (!resource.exists()) {
       throw new IOException("Missing NDR stylesheet resource: " + filename);
     }

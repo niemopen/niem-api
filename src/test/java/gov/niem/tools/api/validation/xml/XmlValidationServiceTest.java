@@ -193,7 +193,7 @@ public class XmlValidationServiceTest {
           + secretPath.toUri() + "'>]><root>&secret;</root>");
 
       assertThrows(org.xml.sax.SAXParseException.class,
-          () -> gov.niem.tools.api.validation.ValidationUtils.getDocument(xmlPath.toFile()));
+          () -> gov.niem.tools.api.validation.base.ValidationUtils.getDocument(xmlPath.toFile()));
     }
     finally {
       Files.deleteIfExists(xmlPath);
@@ -338,7 +338,7 @@ public class XmlValidationServiceTest {
   @Test
   public void acceptsValidXmlCatalog() throws Exception {
     File catalog = TestUtils.getResourcesFile(
-        "validation/xml/xml-catalog/xml-catalog-valid.xml");
+        "validation/xml/catalog/xml-catalog-valid.xml");
 
     gov.niem.tools.api.validation.Test test = xmlValidationService.validateXmlCatalog(catalog);
 
@@ -419,7 +419,7 @@ public class XmlValidationServiceTest {
           + "</xs:schema>");
 
       assertThrows(LSException.class,
-          () -> gov.niem.tools.api.validation.ValidationUtils.getSecureSchemaFactory()
+          () -> gov.niem.tools.api.validation.base.ValidationUtils.getSecureSchemaFactory()
               .newSchema(schemaPath.toFile()));
     }
     finally {

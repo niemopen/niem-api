@@ -1,10 +1,10 @@
 
-package gov.niem.tools.api.validation.xml;
+package gov.niem.tools.api.validation.xml.catalog;
 
 import gov.niem.tools.api.core.exceptions.BadRequestException;
 import gov.niem.tools.api.core.utils.FileUtils;
 import gov.niem.tools.api.core.utils.ZipUtils;
-import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.base.ValidationUtils;
 
 import java.io.File;
 import java.io.IOException;

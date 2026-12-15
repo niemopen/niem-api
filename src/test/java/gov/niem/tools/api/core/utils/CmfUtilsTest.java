@@ -46,7 +46,7 @@ public class CmfUtilsTest {
   public void reportsMalformedCmfWithSafeFallback() throws Exception {
     Config.cmfUri = "https://docs.oasis-open.org/niemopen/ns/specification/cmf/1.0/";
     MultipartFile multipartFile = TestUtils.getMultipartFile(
-        "validation/xml/cmf/CrashDriver-5.0-invalid.cmf.xml");
+        "validation/niem/cmf/CrashDriver-5.0-invalid.cmf.xml");
 
     BadRequestException exception = assertThrows(BadRequestException.class,
         () -> CmfUtils.loadCmf(multipartFile));

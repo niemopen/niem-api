@@ -6,7 +6,7 @@
 
 # CMF validation test files
 @cmf_url = {{baseUrl}}/validation/cmf/xml
-@cmf_dir = validation/xml/cmf
+@cmf_dir = validation/niem/cmf
 @cmf_pass = CrashDriver-5.0.cmf.xml
 @cmf_fail = CrashDriver-5.0-invalid.cmf.xml
 
@@ -36,22 +36,22 @@
 
 # Message catalog
 @cat_url = {{baseUrl}}/validation/message-catalog
-@cat_3_pass_dir = validation/xml/message-catalog/valid-3.0
-@cat_3_fail_dir = validation/xml/message-catalog/invalid-3.0
-@cat_5_pass_dir = validation/xml/message-catalog/valid-5.0
-@cat_3_fail_dir = validation/xml/message-catalog/invalid-5.0
+@cat_3_pass_dir = validation/niem/message-catalog/valid-3.0
+@cat_3_fail_dir = validation/niem/message-catalog/invalid-3.0
+@cat_5_pass_dir = validation/niem/message-catalog/valid-5.0
+@cat_3_fail_dir = validation/niem/message-catalog/invalid-5.0
 @cat_3 = mpd-catalog.xml
 @cat_5 = iepd-catalog.xml
 
 # Message specification
 @iepd_url = {{baseUrl}}/validation/message-specification
-@iepd_dir = validation/ndr
+@iepd_dir = validation/niem/ndr/archives
 @iepd_pass = CrashDriver-6.0.zip
 @iepd_pass = Crash Driver IEPD-invalid.zip
 
 # XML catalog
 @xml_cat_url = {{baseUrl}}/validation/xml-catalog
-@xml_cat_dir = validation/xml/xml-catalog
+@xml_cat_dir = validation/xml/catalog
 @xml_cat_pass = xml-catalog-valid.xml
 @xml_cat_fail = xml-catalog-invalid.xml
 

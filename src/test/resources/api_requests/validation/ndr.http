@@ -6,7 +6,7 @@
 
 # Assign request variables
 @url = {{baseUrl}}/validation/schemas/ndr
-@dir = validation/ndr
+@dir = validation/niem/ndr/archives
 
 @pass_filename = CrashDriver-6.0.zip
 @pass_file = ../../{{dir}}/{{pass_filename}}

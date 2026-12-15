@@ -2,6 +2,7 @@
 package gov.niem.tools.api.validation.niem;
 
 import gov.niem.tools.api.validation.TestResult;
+import gov.niem.tools.api.validation.niem.ndr.NdrValidationService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;

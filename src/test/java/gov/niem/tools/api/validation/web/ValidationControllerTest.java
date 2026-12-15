@@ -1,5 +1,8 @@
 
-package gov.niem.tools.api.validation;
+package gov.niem.tools.api.validation.web;
+
+import gov.niem.tools.api.validation.TestReport;
+import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;

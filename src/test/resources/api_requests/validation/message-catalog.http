@@ -6,7 +6,7 @@
 
 # Assign request variables
 @url = {{baseUrl}}/validation/message-catalog
-@dir = validation/xml/message-catalog
+@dir = validation/niem/message-catalog
 
 @filename_3 = mpd-catalog.xml
 @pass_file_3 = ../../{{dir}}/valid-3.0/{{filename_3}}

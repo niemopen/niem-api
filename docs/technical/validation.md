@@ -63,7 +63,7 @@ For NDR 3.0, the following rules are disabled because they were configured to al
 
 ## Maintaining NDR Stylesheets
 
-NDR Schematron rules are converted to SVRL XSLT stylesheets using `src/main/resources/validation/ndr/iso_svrl_for_xslt2.xsl` and the corresponding NDR function stylesheet.
+NDR Schematron rules are converted to SVRL XSLT stylesheets using `src/main/resources/validation/schematron/iso-schematron-xslt2/iso_svrl_for_xslt2.xsl` and the corresponding NDR function stylesheet.
 
 The conversion process is:
 

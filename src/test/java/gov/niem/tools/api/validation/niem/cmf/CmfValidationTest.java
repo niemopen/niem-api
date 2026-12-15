@@ -1,8 +1,8 @@
 
-package gov.niem.tools.api.validation.niem;
+package gov.niem.tools.api.validation.niem.cmf;
 
 import gov.niem.tools.api.TestUtils;
-import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.base.ValidationUtils;
 import gov.niem.tools.api.validation.xml.XmlValidationService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,9 +21,9 @@ public class CmfValidationTest {
    */
   @Test
   public void checkCmfV1_0_0Validation() throws Exception {
-    File cmfFile = TestUtils.getResourcesFile("validation/cmf/v1.0/model.cmf");
+    File cmfFile = TestUtils.getResourcesFile("validation/niem/cmf/v1.0/model.cmf");
     Source[] xsdSources = ValidationUtils.getClasspathXsdSources(
-        "validation/cmf/v1.0/model.xsd");
+        "validation/niem/cmf/v1.0/model.xsd");
 
     XmlValidationService xmlValidationService = new XmlValidationService();
     gov.niem.tools.api.validation.Test test =

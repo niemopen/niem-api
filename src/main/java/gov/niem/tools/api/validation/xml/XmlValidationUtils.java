@@ -1,6 +1,6 @@
 package gov.niem.tools.api.validation.xml;
 
-import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.base.ValidationUtils;
 
 import java.io.IOException;
 import java.net.URI;

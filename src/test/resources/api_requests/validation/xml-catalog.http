@@ -6,7 +6,7 @@
 
 # Assign request variables
 @url = {{baseUrl}}/validation/xml-catalog
-@dir = validation/xml/xml-catalog
+@dir = validation/xml/catalog
 
 @pass_filename = xml-catalog-valid.xml
 @pass_file = ../../{{dir}}/{{pass_filename}}

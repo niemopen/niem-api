@@ -11,7 +11,7 @@
 @version = 6.0
 
 @url = {{baseUrl}}/validation/schemas/ndr
-@dir = validation/ndr/xsd/{{version}}
+@dir = validation/niem/ndr/schemas/{{version}}
 
 ### NDR Validation - Pass test case (REF)
 @ref_pass_filename = example-ref-pass.xsd

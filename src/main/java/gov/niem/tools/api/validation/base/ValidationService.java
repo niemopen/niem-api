@@ -1,8 +1,9 @@
-package gov.niem.tools.api.validation;
+package gov.niem.tools.api.validation.base;
 
 import gov.niem.tools.api.core.utils.AppUtils;
 import gov.niem.tools.api.core.utils.CsvUtils;
 import gov.niem.tools.api.core.utils.ResponseUtils;
+import gov.niem.tools.api.validation.TestReport;
 import gov.niem.tools.api.validation.xml.XmlValidationService;
 
 import org.springframework.beans.factory.annotation.Autowired;

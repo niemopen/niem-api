@@ -138,4 +138,19 @@ public class XmlErrorHandlerTest {
       Files.deleteIfExists(xmlPath);
     }
   }
+
+  /**
+   * Applies the unknown-position contract through the shared result setters.
+   */
+  @org.junit.jupiter.api.Test
+  public void normalizesNegativeResultPositions() {
+    gov.niem.tools.api.validation.TestResult result =
+        new gov.niem.tools.api.validation.TestResult("validate-xml");
+
+    result.setLine(-1);
+    result.setColumn(-1);
+
+    assertEquals("n/a", result.line);
+    assertEquals("n/a", result.column);
+  }
 }

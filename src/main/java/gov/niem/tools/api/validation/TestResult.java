@@ -87,18 +87,38 @@ public class TestResult {
     this.status = Status.unset;
   }
 
+  /**
+   * Stores a source line, normalizing unknown negative positions.
+   *
+   * @param line source line number, or a negative value when unknown
+   */
   public void setLine(int line) {
-    this.line = Integer.toString(line);
+    this.line = line < 0 ? "n/a" : Integer.toString(line);
   }
 
+  /**
+   * Stores a source line string without changing its representation.
+   *
+   * @param line source line value
+   */
   public void setLine(String line) {
     this.line = line;
   }
 
+  /**
+   * Stores a source column, normalizing unknown negative positions.
+   *
+   * @param col source column number, or a negative value when unknown
+   */
   public void setColumn(int col) {
-    this.column = Integer.toString(col);
+    this.column = col < 0 ? "n/a" : Integer.toString(col);
   }
 
+  /**
+   * Stores a source column string without changing its representation.
+   *
+   * @param col source column value
+   */
   public void setColumn(String col) {
     this.column = col;
   }

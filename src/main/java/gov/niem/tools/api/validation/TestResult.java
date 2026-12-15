@@ -97,12 +97,12 @@ public class TestResult {
   }
 
   /**
-   * Stores a source line string without changing its representation.
+   * Stores a source line string, normalizing negative numeric positions.
    *
-   * @param line source line value
+   * @param line source line value, or a negative numeric value when unknown
    */
   public void setLine(String line) {
-    this.line = line;
+    this.line = this.normalizePosition(line);
   }
 
   /**
@@ -115,12 +115,30 @@ public class TestResult {
   }
 
   /**
-   * Stores a source column string without changing its representation.
+   * Stores a source column string, normalizing negative numeric positions.
    *
-   * @param col source column value
+   * @param col source column value, or a negative numeric value when unknown
    */
   public void setColumn(String col) {
-    this.column = col;
+    this.column = this.normalizePosition(col);
+  }
+
+  /**
+   * Converts a negative numeric coordinate into the shared unknown-position marker.
+   *
+   * @param position source coordinate value
+   * @return normalized coordinate value
+   */
+  private String normalizePosition(String position) {
+    if (position == null || position.isBlank()) {
+      return position;
+    }
+    try {
+      return Integer.parseInt(position.trim()) < 0 ? "n/a" : position;
+    }
+    catch (NumberFormatException exception) {
+      return position;
+    }
   }
 
 }

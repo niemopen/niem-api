@@ -153,4 +153,19 @@ public class XmlErrorHandlerTest {
     assertEquals("n/a", result.line);
     assertEquals("n/a", result.column);
   }
+
+  /**
+   * Normalizes negative coordinates supplied through string setters.
+   */
+  @org.junit.jupiter.api.Test
+  public void normalizesStringNegativeResultPositions() {
+    gov.niem.tools.api.validation.TestResult result =
+        new gov.niem.tools.api.validation.TestResult("validate-xml");
+
+    result.setLine(" -1 ");
+    result.setColumn("-2");
+
+    assertEquals("n/a", result.line);
+    assertEquals("n/a", result.column);
+  }
 }

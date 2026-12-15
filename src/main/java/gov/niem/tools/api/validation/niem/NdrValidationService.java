@@ -627,13 +627,20 @@ public class NdrValidationService {
    */
   private List<Test> processNdr6Results(List<Test> tests) {
 
-    List<String> testIdList = tests.stream().map(Test::getId).toList();
+    if (tests == null || tests.isEmpty()) {
+      return new LinkedList<>();
+    }
+
+    List<Test> validTests = tests.stream()
+        .filter(test -> test != null && test.id != null && !test.id.isBlank())
+        .toList();
+    List<String> testIdList = validTests.stream().map(Test::getId).toList();
     Set<String> testIdSet = new LinkedHashSet<>(testIdList);
     List<Test> mergedTests = new LinkedList<>();
 
     for (String testId : testIdSet) {
 
-      List<Test> filteredTests = tests.stream()
+      List<Test> filteredTests = validTests.stream()
           .filter(test -> test.id.equals(testId))
           .toList();
 

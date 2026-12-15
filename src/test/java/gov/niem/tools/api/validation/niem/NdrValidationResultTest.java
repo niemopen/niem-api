@@ -251,6 +251,45 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Ignores malformed NDR merge inputs without aborting valid rule aggregation.
+   */
+  @org.junit.jupiter.api.Test
+  public void ignoresMalformedNdrMergeInputs() throws Exception {
+    Test validTest = this.ruleTest("validate-ndr-rule_09-15", "rule description", "finding");
+    List<Test> inputs = new LinkedList<>();
+    inputs.add(null);
+    inputs.add(new Test(""));
+    inputs.add(new Test("   "));
+    inputs.add(validTest);
+
+    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
+        List.class);
+    mergeResults.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(), inputs);
+
+    assertEquals(1, merged.size());
+    assertEquals(validTest.id, merged.get(0).id);
+    assertTrue(merged.get(0).ran);
+  }
+
+  /**
+   * Treats an absent NDR merge input list as an empty result.
+   */
+  @org.junit.jupiter.api.Test
+  public void handlesMissingNdrMergeInputs() throws Exception {
+    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
+        List.class);
+    mergeResults.setAccessible(true);
+
+    @SuppressWarnings("unchecked")
+    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
+        new Object[] {null});
+
+    assertTrue(merged.isEmpty());
+  }
+
+  /**
    * Builds a ran NDR rule test with one diagnostic result.
    */
   private Test ruleTest(String id, String description, String message) {

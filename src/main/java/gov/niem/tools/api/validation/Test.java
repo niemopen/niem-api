@@ -107,7 +107,9 @@ public class Test {
   public void startTest() {
     this.start = System.currentTimeMillis();
     this.ran = false;
+    this.status = Status.unset;
     this.evaluationState = EvaluationState.insufficient_info;
+    this.reasonCode = null;
     this.runtime = 0F;
   }
 
@@ -141,10 +143,7 @@ public class Test {
    * @param reasonCode machine-readable exclusion reason
    */
   public void markNotApplicable(String reasonCode) {
-    this.ran = false;
-    this.evaluationState = EvaluationState.not_applicable;
-    this.reasonCode = reasonCode;
-    this.synchronizeResultState();
+    this.markUnevaluated(EvaluationState.not_applicable, reasonCode);
   }
 
   /**
@@ -153,10 +152,7 @@ public class Test {
    * @param reasonCode machine-readable blocking reason
    */
   public void markBlocked(String reasonCode) {
-    this.ran = false;
-    this.evaluationState = EvaluationState.blocked;
-    this.reasonCode = reasonCode;
-    this.synchronizeResultState();
+    this.markUnevaluated(EvaluationState.blocked, reasonCode);
   }
 
   /**
@@ -165,10 +161,7 @@ public class Test {
    * @param reasonCode machine-readable unavailability reason
    */
   public void markInsufficientInformation(String reasonCode) {
-    this.ran = false;
-    this.evaluationState = EvaluationState.insufficient_info;
-    this.reasonCode = reasonCode;
-    this.synchronizeResultState();
+    this.markUnevaluated(EvaluationState.insufficient_info, reasonCode);
   }
 
   /**
@@ -180,6 +173,27 @@ public class Test {
     this.ran = false;
     this.evaluationState = EvaluationState.execution_error;
     this.reasonCode = reasonCode;
+    this.status = Status.error;
+    this.start = 0L;
+    this.synchronizeResultState();
+  }
+
+  /**
+   * Marks a check that did not produce an evaluated conformance result.
+   *
+   * <p>Unavailable, blocked, and deliberately excluded checks use an unset status so their
+   * result rows do not count as conformance failures. Execution failures are handled separately
+   * because they remain reportable errors after the evaluator was invoked.
+   *
+   * @param state non-evaluated state to record
+   * @param reasonCode machine-readable reason for the state
+   */
+  private void markUnevaluated(EvaluationState state, String reasonCode) {
+    this.ran = false;
+    this.status = Status.unset;
+    this.evaluationState = state;
+    this.reasonCode = reasonCode;
+    this.start = 0L;
     this.synchronizeResultState();
   }
 
@@ -195,6 +209,12 @@ public class Test {
         result.evaluationState = this.evaluationState;
         if (this.reasonCode != null) {
           result.reasonCode = this.reasonCode;
+        }
+        if (this.evaluationState == EvaluationState.execution_error) {
+          result.status = Status.error;
+        }
+        else if (this.evaluationState != EvaluationState.evaluated) {
+          result.status = Status.unset;
         }
       }
     }

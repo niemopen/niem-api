@@ -97,12 +97,16 @@ public class NdrValidationResultTest {
 
     assertEquals(1, tests.size());
     Test skippedTest = tests.get(0);
-    assertEquals(TestResult.Status.warning, skippedTest.status);
     assertEquals(Test.Severity.warning, skippedTest.severity);
     assertEquals("NO NDR CONFORMANCE TARGET FOUND.  UNABLE TO RUN VALIDATION TESTS.",
         skippedTest.comments);
     assertFalse(skippedTest.ran);
-    assertEquals(TestResult.Status.warning, skippedTest.results.get(0).status);
+    assertEquals(TestResult.Status.unset, skippedTest.status);
+    assertEquals(Test.EvaluationState.insufficient_info, skippedTest.evaluationState);
+    assertEquals("ndr_conformance_target_unavailable", skippedTest.reasonCode);
+    assertEquals(TestResult.Status.unset, skippedTest.results.get(0).status);
+    assertEquals(Test.EvaluationState.insufficient_info,
+        skippedTest.results.get(0).evaluationState);
     assertEquals("schema.xsd", skippedTest.results.get(0).location);
   }
 

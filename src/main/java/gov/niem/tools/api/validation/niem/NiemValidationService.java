@@ -315,6 +315,8 @@ public class NiemValidationService {
     result.message = message;
     result.comment = comment == null ? "" : comment;
     result.location = location == null ? "" : location;
+    test.evaluationState = Test.EvaluationState.evaluated;
+    result.evaluationState = test.evaluationState;
     test.results.add(result);
     return test;
   }

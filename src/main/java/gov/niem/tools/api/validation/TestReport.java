@@ -94,8 +94,24 @@ public class TestReport {
   private long getCount(TestResult.Status status) {
     return this.getTestResults()
     .stream()
-    .filter(testResult -> testResult.status == status)
+    .filter(testResult -> testResult.status == status && this.isCountable(testResult))
     .count() + 0;
+  }
+
+  /**
+   * Determines whether a result contributes to report status counters.
+   *
+   * <p>A missing evaluation state is treated as evaluated for compatibility with older result
+   * producers. Explicitly unavailable, blocked, and not-applicable results are excluded, while
+   * execution errors remain countable as errors.
+   *
+   * @param result result row to inspect
+   * @return true when the result contributes to a status counter
+   */
+  private boolean isCountable(TestResult result) {
+    return result.evaluationState == null
+        || result.evaluationState == Test.EvaluationState.evaluated
+        || result.evaluationState == Test.EvaluationState.execution_error;
   }
 
   public void setDefaultComment() {

@@ -145,4 +145,40 @@ public class TestReportTest {
 
     assertEquals(1, report.getPassed());
   }
+
+  /**
+   * Excludes unavailable, blocked, and not-applicable rows from conformance counters.
+   */
+  @Test
+  public void excludesUnevaluatedStatusesFromReportCounters() {
+    TestResult unavailable = new TestResult("unavailable");
+    unavailable.status = TestResult.Status.error;
+    unavailable.evaluationState = gov.niem.tools.api.validation.Test.EvaluationState
+        .insufficient_info;
+    TestResult blocked = new TestResult("blocked");
+    blocked.status = TestResult.Status.warning;
+    blocked.evaluationState = gov.niem.tools.api.validation.Test.EvaluationState.blocked;
+    TestResult notApplicable = new TestResult("not-applicable");
+    notApplicable.status = TestResult.Status.info;
+    notApplicable.evaluationState = gov.niem.tools.api.validation.Test.EvaluationState
+        .not_applicable;
+    TestResult executionError = new TestResult("execution-error");
+    executionError.status = TestResult.Status.error;
+    executionError.evaluationState = gov.niem.tools.api.validation.Test.EvaluationState
+        .execution_error;
+
+    gov.niem.tools.api.validation.Test test =
+        new gov.niem.tools.api.validation.Test("validation");
+    test.results.add(unavailable);
+    test.results.add(blocked);
+    test.results.add(notApplicable);
+    test.results.add(executionError);
+
+    TestReport report = new TestReport();
+    report.tests.add(test);
+
+    assertEquals(1, report.getErrors());
+    assertEquals(0, report.getWarnings());
+    assertEquals(0, report.getInfo());
+  }
 }

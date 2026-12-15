@@ -225,7 +225,6 @@ public class NdrValidationService {
     test.severity = severity;
     test.status = status;
     test.comments = message;
-    test.endTest();
     String reasonCode = message.contains("UNABLE TO RUN")
         || message.startsWith("No target namespace")
         ? "ndr_conformance_target_unavailable" : "ndr_policy_not_applicable";

@@ -118,6 +118,8 @@ The state meanings should be explicit:
 
 An unresolved dependency should use `evaluationState: insufficient_info`, an XML Catalog reason such as `xml_catalog_unresolved_namespace`, and an unset result status. It must not be represented as a rule failure. A blocked external or unsafe target should use `evaluationState: blocked` and a reason such as `xml_catalog_external_target` or `xml_catalog_archive_escape`. In contrast, an informational catalog-coverage result for an XSD not listed in a supplied XML catalog should use `evaluationState: evaluated`, an informational status, and `reasonCode: xml_catalog_schema_omission`. A missing NIEM message catalog is a separate condition such as `message_catalog_missing`; it must not use an XML Catalog reason code. This gives clients a reliable way to distinguish unknown conformance from actual NDR findings without parsing human-readable messages.
 
+Report error, warning, info, and passed counters include only evaluated results and execution errors. Results with `insufficient_info`, `blocked`, or `not_applicable` states are retained for diagnostics but use an unset status and do not count as conformance findings. The legacy `ran` field remains false for all non-evaluated states, including execution errors.
+
 For standalone XML catalog validation, the report should include the complete planned test set even though no XSD or ZIP was supplied. The structural test runs normally. Archive-dependent tests should be returned with `ran: false`, `evaluationState: insufficient_info`, `status: unset`, and explicit XML Catalog reasons, for example:
 
 - `xml_catalog_target_resolution` with `xml_catalog_unavailable`.

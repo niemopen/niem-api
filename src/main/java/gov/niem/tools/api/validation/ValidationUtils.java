@@ -148,6 +148,34 @@ public class ValidationUtils {
   }
 
   /**
+   * Parses an XML Catalog while permitting its legacy document type declaration.
+   *
+   * <p>The catalog DTD is never fetched: external entities and external subsets are replaced
+   * with an empty local source. This preserves compatibility with OASIS catalog files without
+   * permitting external resource access.
+   *
+   * @param file catalog file to parse
+   * @return parsed catalog document
+   * @throws ParserConfigurationException when secure parser configuration is unavailable
+   * @throws SAXException when the catalog is malformed
+   * @throws IOException when the catalog cannot be read
+   */
+  public static Document getSecureCatalogDocument(File file)
+      throws ParserConfigurationException, SAXException, IOException {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setNamespaceAware(true);
+    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+    factory.setXIncludeAware(false);
+    factory.setExpandEntityReferences(false);
+    DocumentBuilder builder = factory.newDocumentBuilder();
+    builder.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+    return builder.parse(file);
+  }
+
+  /**
    * Creates a secure SAX-backed source for XML validation.
    *
    * <p>The reader permits a document type declaration so standards-based XML catalogs remain

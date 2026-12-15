@@ -53,7 +53,6 @@ The `.sch` files are assembled from the common source in [`sch/src`](https://git
 
 The repository documents reference, extension, and subset as the three NDR 6 XSD conformance targets. Message-target requests are not selected because the official generated artifact set does not provide a separate NDR 6 message-target stylesheet.
 
-
 For NDR 3.0, the following rules are disabled because they were configured to always throw errors in the older rule set and were later changed to text rules in NDR 4.0:
 
 - Rule 4-3: Schema is CTAS-conformant.
@@ -73,6 +72,69 @@ The conversion process is:
 - Add the versioned `ndr-functions-#.#.xsl` include to the generated stylesheet.
 - Review the generated rule behavior and update the bundled resources and focused validation tests together.
 
+### SCHEval relationship
+
+The API does not directly reuse the CMFTool's `SCHEval` command-line wrapper. SCHEval's line-oriented formatter intentionally reduces SVRL to messages and does not preserve the API's native rule IDs, rule metadata, statuses, severities, entity locations, runtime information, or the structured `Test`/`TestResult` fields exposed by the JSON and CSV contracts. The API must continue to parse SVRL itself so those report fields remain compatible.
+
+The API does leverage the evaluation model used by SCHEval: Saxon HE, compiled XSLT from ISO Schematron, a fresh transformer for each validation, and the `$xml-catalog` parameter used by the NDR function library. The API compiles each bundled stylesheet once and reuses the immutable executable, rather than recompiling Schematron for every uploaded schema. This preserves the API's structured output while avoiding repeated compilation overhead.
+
+### Catalog handling
+
+Catalog-aware NDR execution preserves the existing upload protections. The behavior is:
+
+- A schema ZIP may omit an XML catalog. Rather than changing the official NDR function library to add a second resolution algorithm, the API should build a temporary archive-local catalog from the discovered XSDs. The generated `catalog:uri` entries map each schema target namespace to its local file. This lets the unchanged NDR functions use the same `$xml-catalog` contract whether the package supplied a catalog or not.
+- The generated catalog should honor the package's relative `xs:import` and `xs:include` relationships while building and checking mappings. A relative schema location is resolved against its containing schema, and the loaded document must remain inside the extracted archive and have the expected target namespace. This preserves normal XSD behavior without allowing the XSLT `doc()` calls to follow arbitrary absolute or network locations.
+- When a package supplies a catalog, the API should preserve its mappings and use generated archive mappings only as a fallback for archive namespaces not covered by the supplied catalog. A supplied mapping takes precedence when it is valid. Ambiguous namespace mappings or a supplied mapping whose target has the wrong namespace should be reported as catalog diagnostics and should prevent only the affected NDR dependency from being evaluated.
+- If neither an allowed schema location nor a catalog mapping can resolve a required cross-namespace component, the API must not report that condition as an NDR rule failure. It should record the affected test or result as having insufficient information because the submitted artifact did not provide enough information. In the existing report model, the compatible representation is a test with `ran: false` and an unset result status, with a message such as `NDR validation was not evaluated because namespace ... could not be resolved`. The result must not use `Status.error`, `Status.warning`, or a failed-rule status, and it must not count as a conformance failure.
+- When a ZIP provides a catalog, the API passes its parsed document as `$xml-catalog` and restricts every catalog target to the extracted archive. Network URLs, absolute paths, traversal outside the archive, and other external resources remain disallowed.
+- One selected top-level catalog is the entry point. Its `catalog:uri` mappings are searched in document order, and `catalog:nextCatalog` entries are followed recursively. Relative `@catalog` and `@uri` values resolve relative to the catalog that contains them, so a linked catalog may itself link to additional catalogs. Cycles, missing links, malformed linked catalogs, and targets outside the archive are rejected or reported as bounded validation diagnostics.
+- The XML catalog itself is parsed with external entity and external DTD access disabled. Supporting `nextCatalog` does not enable arbitrary URI resolution; it only expands the explicitly allowed, archive-local catalog graph.
+
+This optional-catalog behavior is required for compatibility with schema ZIPs that do not include catalogs while still supporting the catalog layout used by NIEM packages. The ZIP validator selects the unique `xml-catalog.xml` entry as the top-level catalog; standalone XSD validation generates an archive-local catalog when one is not supplied.
+
+The NDR function library currently honors `catalog:uri` and recursively follows `catalog:nextCatalog`; it does not implement every OASIS Catalog feature such as rewrite and delegate entries. The archive preflight and generated-catalog implementation must document that supported subset explicitly rather than implying that structural catalog validation makes every OASIS feature effective for NDR.
+
+### Resolution and catalog endpoints
+
+Two related endpoint capabilities would make this behavior useful outside NDR validation:
+
+- Catalog generation should be exposed as a resource-creation operation at `POST /v2/xml-catalog`, consistent with future create operations for stewards, models, and related resources, rather than as a child of the validation route. It should accept an XSD ZIP and return only the generated XML catalog, not a replacement ZIP. A single XSD is intentionally not supported because a catalog containing one schema is generally not useful for the intended archive workflow. The response should use `Content-Disposition` with `xml-catalog.xml` as the download filename and include an `X-XML-Catalog-Path` response header containing the intended archive-relative path.
+- The generation request should accept an optional string parameter such as `catalogPath`. It must be a safe archive-relative POSIX path and identifies the location where the returned catalog is intended to be stored. When omitted, the service should choose the nearest meaningful common parent directory of the schemas (for example, `xsd/`, `niem/`, or another directory containing the schemas); if that cannot be determined, it should use the archive root. Catalog `@uri` values are then calculated relative to that intended catalog location.
+- The XML catalog validation endpoint should continue accepting a single catalog for structural validation and additionally accept a ZIP containing schemas and a catalog. The ZIP form could perform structural validation first, then verify reachable catalog targets, recursively follow `nextCatalog`, detect cycles, enforce archive containment, and compare mapped schema target namespaces. This is the appropriate form for checking relative paths; a standalone catalog has no trustworthy archive root against which to check them.
+
+The ZIP verification operation should not require every XSD to appear in a catalog. It should produce informational coverage results for archive schemas not reachable through catalog mappings, while reserving errors for malformed catalogs, unsafe paths, missing explicitly referenced targets, invalid linked catalogs, and namespace mismatches. Schemas reached through relative schema locations remain valid even when they are not catalog entries.
+
+### Evaluation metadata
+
+The current boolean `ran` field does not distinguish a not-applicable test, a test that could not be evaluated because information was missing, an evaluation blocked by policy, and an execution error. A compatible report revision should retain `ran` for existing clients and add machine-readable metadata, including an `evaluationState` enum with `evaluated`, `insufficient_info`, `blocked`, `not_applicable`, and `execution_error`, plus namespaced reason codes. XML Catalog reasons should begin with `xml_catalog_`; NIEM MPD/IEPD message-catalog reasons should begin with `message_catalog_`.
+
+The state meanings should be explicit:
+
+- `evaluated`: the check ran to completion and produced a result.
+- `insufficient_info`: the check could not run because required input or dependency information was unavailable. This is the state for a missing archive, missing optional XML catalog, or unresolved namespace caused by insufficient supplied resources.
+- `blocked`: the check was prevented by an enforced security or policy boundary, such as an external URL, archive escape, unsafe path, or unsupported resource access. This is not the same as an NDR rule failure.
+- `not_applicable`: validation policy intentionally excluded the check, such as excluding reserved NIEM utility schemas.
+- `execution_error`: the evaluator unexpectedly failed after the required inputs and permissions were available.
+
+An unresolved dependency should use `evaluationState: insufficient_info`, an XML Catalog reason such as `xml_catalog_unresolved_namespace`, and an unset result status. It must not be represented as a rule failure. A blocked external or unsafe target should use `evaluationState: blocked` and a reason such as `xml_catalog_external_target` or `xml_catalog_archive_escape`. In contrast, an informational catalog-coverage result for an XSD not listed in a supplied XML catalog should use `evaluationState: evaluated`, an informational status, and `reasonCode: xml_catalog_schema_omission`. A missing NIEM message catalog is a separate condition such as `message_catalog_missing`; it must not use an XML Catalog reason code. This gives clients a reliable way to distinguish unknown conformance from actual NDR findings without parsing human-readable messages.
+
+For standalone XML catalog validation, the report should include the complete planned test set even though no XSD or ZIP was supplied. The structural test runs normally. Archive-dependent tests should be returned with `ran: false`, `evaluationState: insufficient_info`, `status: unset`, and explicit XML Catalog reasons, for example:
+
+- `xml_catalog_target_resolution` with `xml_catalog_unavailable`.
+- `xml_catalog_next_catalog_resolution` with `xml_catalog_unavailable`.
+- `xml_catalog_schema_namespace_matching` with `xml_catalog_unavailable`.
+- `xml_catalog_schema_coverage` with `xml_catalog_unavailable`.
+
+These rows describe checks that were unavailable because the request omitted the additional files; they are not warnings, errors, or evidence that the catalog is invalid. A ZIP request can evaluate those tests against its archive. An informational `xml_catalog_schema_omission` result should then be emitted for each archive XSD that is not reachable through the supplied catalog, without making that omission a warning or error.
+
+### XML catalog validation scope
+
+The `POST /v2/validation/xml-catalog` route validates a standalone catalog's structure against the bundled OASIS catalog schema and accepts an archive form that dereferences supported archive-local `catalog:uri` and `catalog:nextCatalog` targets. Catalog generation is separate at `POST /v2/xml-catalog`.
+
+Within the message-specification validation flow, each discovered `xml-catalog.xml` is structurally validated before NDR validation. That ordering should be retained, followed by a separate archive-local catalog preflight before the catalog is supplied to NDR. The preflight should resolve the selected top-level catalog, recursively inspect reachable `nextCatalog` files, validate their safe paths, and check the targets needed for namespace resolution. Malformed XML Catalog syntax or an unsafe explicitly supplied path is an input/catalog error; a missing optional mapping or schema needed only by a rule is instead an insufficient-information result. The latter must not be converted into an NDR rule failure.
+
+The catalog validator should not require every schema in an archive to appear in a catalog. Catalogs map identifiers to resources; schemas may be unused, may be reached through another schema's relative `schemaLocation`, or may be loaded only when a rule needs them. Unreferenced schemas can be reported by a separate package-completeness or unused-resource check if that contract is desired, but they are not XML Catalog structural errors. Conversely, every catalog entry that is reachable and relevant to the selected validation should be checked during archive preflight; entries that are syntactically valid but unused need not make the package fail solely because they are unused.
+
 For command-line conversion with Saxon:
 
 ```bash
@@ -81,6 +143,6 @@ java net.sf.saxon.Transform -s:source -xsl:stylesheet -o:output
 
 ## Validation Evidence And Limits
 
-Focused Java and HTTP tests cover CMF, XML, XSD, message-catalog, NDR, invalid-input, JSON, and CSV behavior to varying degrees. SAX diagnostics preserve the original validation error even when a parser supplies no system ID. Catalog target resolution remains incomplete because the current route validates catalog structure without resolving referenced artifacts.
+Focused Java and HTTP tests cover CMF, XML, XSD, message-catalog, NDR, invalid-input, JSON, and CSV behavior to varying degrees. SAX diagnostics preserve the original validation error even when a parser supplies no system ID. Catalog target resolution is limited to the documented archive-local XML Catalog subset.
 
 Uploaded files and XML resources are untrusted input. Validation must preserve path safety, temporary-file cleanup, archive limits, and external-resource restrictions described in [Resource And Upload Safety](resource-and-upload-safety.md).

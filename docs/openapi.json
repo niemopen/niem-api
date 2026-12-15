@@ -45,6 +45,10 @@
       "name": "App"
     },
     {
+      "description": "Create OASIS XML catalogs.",
+      "name": "XML Catalog"
+    },
+    {
       "description": "Run read-only quality checks against model content.",
       "name": "QA"
     },
@@ -6867,6 +6871,63 @@
         "summary": "Get the current version of the CMF Tool used by the NIEM API.",
         "tags": [
           "App"
+        ]
+      }
+    },
+    "/xml-catalog": {
+      "post": {
+        "description": "Creates an XML catalog from every XSD in an uploaded ZIP archive.",
+        "operationId": "createXmlCatalog",
+        "parameters": [
+          {
+            "description": "optional intended archive-relative catalog path",
+            "in": "query",
+            "name": "catalogPath",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "An XSD ZIP archive."
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/xml": {}
+            },
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "415": {
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "description": "Error"
+          }
+        },
+        "summary": "Creates an XML catalog from every XSD in an uploaded ZIP archive.",
+        "tags": [
+          "XML Catalog"
         ]
       }
     }

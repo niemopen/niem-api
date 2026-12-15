@@ -110,8 +110,14 @@ public class ValidationController {
       @RequestParam(required = false, defaultValue = "json") ResultsFormat mediaType
   ) throws Exception {
     TestReport results = new TestReport();
-    Test test = this.xmlValidationService.validateXmlCatalog(file);
-    results.tests.add(test);
+    if ("zip".equals(gov.niem.tools.api.core.utils.FileUtils.getFileExtension(file))) {
+      results.tests.addAll(this.xmlValidationService.validateXmlCatalogZip(file));
+    }
+    else {
+      Test test = this.xmlValidationService.validateXmlCatalog(file);
+      results.tests.add(test);
+      results.tests.addAll(this.xmlValidationService.createUnavailableXmlCatalogChecks());
+    }
     return this.handleResults(results, mediaType, file);
   }
 
@@ -378,6 +384,13 @@ public class ValidationController {
       target.runtime += source.runtime;
     }
     target.ran = target.ran || source.ran;
+    if (evaluationStateRank(source.evaluationState) > evaluationStateRank(target.evaluationState)) {
+      target.evaluationState = source.evaluationState;
+      target.reasonCode = source.reasonCode;
+    }
+    else if (isBlank(target.reasonCode) && !isBlank(source.reasonCode)) {
+      target.reasonCode = source.reasonCode;
+    }
     boolean strongerStatus = statusRank(source.status) > statusRank(target.status);
     if (strongerStatus) {
       target.status = source.status;
@@ -444,6 +457,25 @@ public class ValidationController {
       case info -> 2;
       case passed -> 1;
       case unset -> 0;
+    };
+  }
+
+  /**
+   * Returns the precedence used when duplicate tests carry different evaluation states.
+   *
+   * @param state evaluation state
+   * @return precedence value, with completed evaluations ranked highest
+   */
+  private static int evaluationStateRank(Test.EvaluationState state) {
+    if (state == null) {
+      return 0;
+    }
+    return switch (state) {
+      case evaluated -> 5;
+      case execution_error -> 4;
+      case blocked -> 3;
+      case not_applicable -> 2;
+      case insufficient_info -> 1;
     };
   }
 

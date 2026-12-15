@@ -84,6 +84,30 @@ public class ResponseUtils {
   }
 
   /**
+   * Returns an XML file response with one additional response header.
+   *
+   * @param bytes response body
+   * @param filename download filename
+   * @param headerName additional header name
+   * @param headerValue additional header value
+   * @return XML response with download and metadata headers
+   */
+  public static ResponseEntity<byte[]> getResponseFileXml(byte[] bytes, String filename,
+      String headerName, String headerValue) {
+    return ResponseEntity
+        .ok()
+        .contentType(MediaType.APPLICATION_XML)
+        .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+            "Content-Disposition, " + headerName)
+        .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
+        .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition(filename))
+        .header(HttpHeaders.EXPIRES, "0")
+        .header(HttpHeaders.PRAGMA, "no-cache")
+        .header(headerName, headerValue)
+        .body(bytes);
+  }
+
+  /**
    * Returns a response entity for a CSV file.
    */
   public static ResponseEntity<byte[]> getResponseFileCsv(byte[] bytes, String filename) {

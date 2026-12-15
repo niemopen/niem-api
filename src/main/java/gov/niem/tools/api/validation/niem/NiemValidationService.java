@@ -105,7 +105,15 @@ public class NiemValidationService {
 
       // Run NDR validation
       try {
-        List<Test> ndrTests = this.ndrValidationService.validateXsdWithNdr(files, true);
+        List<File> catalogFiles = this.findFilenameList(files, "xml-catalog.xml");
+        List<Test> ndrTests;
+        if (catalogFiles.size() == 1) {
+          ndrTests = this.ndrValidationService.validateXsdWithNdr(xsdFiles, true,
+              catalogFiles.get(0));
+        }
+        else {
+          ndrTests = this.ndrValidationService.validateXsdWithNdr(xsdFiles, true);
+        }
         tests.addAll(ndrTests);
       }
       catch (Exception exception) {
@@ -386,6 +394,7 @@ public class NiemValidationService {
     try {
       File inputFile = FileUtils.saveFile(multipartFile, tempPath).toFile();
       List<File> files = new ArrayList<>();
+      List<File> archiveFiles = new ArrayList<>();
 
       String extension = FileUtils.getFileExtension(multipartFile);
 
@@ -397,12 +406,16 @@ public class NiemValidationService {
         catch (net.lingala.zip4j.exception.ZipException exception) {
           throw new BadRequestException("Unable to parse ZIP archive: " + exception.getMessage());
         }
-        List<Path> paths = FileUtils.getFilePathsFromDirWithExtension(tempPath, ".xsd");
-        files = paths.stream().map(Path::toFile).toList();
+        List<Path> paths = FileUtils.getFilePathsFromDir(tempPath);
+        archiveFiles = paths.stream().map(Path::toFile).toList();
+        files = archiveFiles.stream()
+            .filter(file -> file.getName().toLowerCase(Locale.ROOT).endsWith(".xsd"))
+            .toList();
       }
       else if (extension.equals("xsd")) {
         // Process single XSD file
         files.add(inputFile);
+        archiveFiles.add(inputFile);
       }
       else {
         throw new BadRequestException("A zip file or a XSD file is required.");
@@ -412,7 +425,9 @@ public class NiemValidationService {
         throw new BadRequestException("ZIP archive contains no XSD schemas");
       }
 
-      return ndrValidationService.validateXsdWithNdr(files, true);
+      List<File> catalogFiles = this.findFilenameList(archiveFiles, "xml-catalog.xml");
+      File catalog = catalogFiles.size() == 1 ? catalogFiles.get(0) : null;
+      return ndrValidationService.validateXsdWithNdr(files, true, catalog);
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);

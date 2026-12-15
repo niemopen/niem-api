@@ -30,8 +30,22 @@ public class Test {
     info
   }
 
+  /**
+   * Machine-readable outcome of the test evaluation.
+   */
+  public enum EvaluationState {
+    evaluated,
+    insufficient_info,
+    blocked,
+    not_applicable,
+    execution_error
+  }
+
   @Builder.Default
   public Status status = Status.unset;
+
+  @Builder.Default
+  public EvaluationState evaluationState = EvaluationState.insufficient_info;
 
   public String id;
   public String description;
@@ -52,6 +66,9 @@ public class Test {
   public String exceptionLabels;
   public String notes;
   public boolean ran;
+
+  /** Machine-readable reason for the evaluation state. */
+  public String reasonCode;
 
   /** Test runtime in seconds. */
   public float runtime;
@@ -90,6 +107,7 @@ public class Test {
   public void startTest() {
     this.start = System.currentTimeMillis();
     this.ran = false;
+    this.evaluationState = EvaluationState.insufficient_info;
     this.runtime = 0F;
   }
 
@@ -110,9 +128,74 @@ public class Test {
   public void endTest() {
     long end = System.currentTimeMillis();
     this.ran = true;
+    this.evaluationState = EvaluationState.evaluated;
     long elapsed = this.start > 0 ? Math.max(0L, end - this.start) : 0L;
     this.runtime = elapsed / 1000F;
     this.start = 0L;
+    this.synchronizeResultState();
+  }
+
+  /**
+   * Marks a test as not applicable under validation policy.
+   *
+   * @param reasonCode machine-readable exclusion reason
+   */
+  public void markNotApplicable(String reasonCode) {
+    this.ran = false;
+    this.evaluationState = EvaluationState.not_applicable;
+    this.reasonCode = reasonCode;
+    this.synchronizeResultState();
+  }
+
+  /**
+   * Marks a test as prevented by a security or policy boundary.
+   *
+   * @param reasonCode machine-readable blocking reason
+   */
+  public void markBlocked(String reasonCode) {
+    this.ran = false;
+    this.evaluationState = EvaluationState.blocked;
+    this.reasonCode = reasonCode;
+    this.synchronizeResultState();
+  }
+
+  /**
+   * Marks a test as lacking required input or dependency information.
+   *
+   * @param reasonCode machine-readable unavailability reason
+   */
+  public void markInsufficientInformation(String reasonCode) {
+    this.ran = false;
+    this.evaluationState = EvaluationState.insufficient_info;
+    this.reasonCode = reasonCode;
+    this.synchronizeResultState();
+  }
+
+  /**
+   * Marks a test that started with an unexpected evaluator failure.
+   *
+   * @param reasonCode machine-readable execution failure reason
+   */
+  public void markExecutionError(String reasonCode) {
+    this.ran = false;
+    this.evaluationState = EvaluationState.execution_error;
+    this.reasonCode = reasonCode;
+    this.synchronizeResultState();
+  }
+
+  /**
+   * Propagates test evaluation metadata to all result records.
+   */
+  private void synchronizeResultState() {
+    if (this.results == null) {
+      return;
+    }
+    for (TestResult result : this.results) {
+      if (result != null) {
+        result.evaluationState = this.evaluationState;
+        result.reasonCode = this.reasonCode;
+      }
+    }
   }
 
   public long countWarnings() {

@@ -6,6 +6,7 @@ import gov.niem.tools.api.validation.Test.Severity;
 import gov.niem.tools.api.validation.TestResult;
 import gov.niem.tools.api.validation.TestResult.Status;
 import gov.niem.tools.api.validation.ValidationUtils;
+import gov.niem.tools.api.validation.xml.XmlCatalogService;
 
 import jakarta.annotation.PostConstruct;
 import java.io.BufferedReader;
@@ -17,6 +18,7 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
@@ -29,11 +31,15 @@ import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathExpressionException;
 import lombok.extern.log4j.Log4j2;
 import net.sf.saxon.s9api.Processor;
+import net.sf.saxon.s9api.QName;
 import net.sf.saxon.s9api.SaxonApiException;
 import net.sf.saxon.s9api.Serializer;
+import net.sf.saxon.s9api.XdmNode;
+import net.sf.saxon.s9api.XdmValue;
 import net.sf.saxon.s9api.Xslt30Transformer;
 import net.sf.saxon.s9api.XsltCompiler;
 import net.sf.saxon.s9api.XsltExecutable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
@@ -47,6 +53,9 @@ import org.xml.sax.SAXException;
 @Log4j2
 @Service
 public class NdrValidationService {
+
+  @Autowired
+  XmlCatalogService xmlCatalogService = new XmlCatalogService();
 
   private final Processor processor = new Processor(false);
   private final XsltCompiler compiler = this.processor.newXsltCompiler();
@@ -215,7 +224,17 @@ public class NdrValidationService {
     test.status = status;
     test.comments = message;
     test.endTest();
-    test.ran = false;
+    String reasonCode = message.contains("UNABLE TO RUN")
+        || message.startsWith("No target namespace")
+        ? "ndr_conformance_target_unavailable" : "ndr_policy_not_applicable";
+    if ("ndr_conformance_target_unavailable".equals(reasonCode)) {
+      test.markInsufficientInformation(reasonCode);
+    }
+    else {
+      test.markNotApplicable(reasonCode);
+    }
+    result.evaluationState = test.evaluationState;
+    result.reasonCode = test.reasonCode;
     tests.add(test);
   }
 
@@ -226,6 +245,20 @@ public class NdrValidationService {
    *     from the NIEM reference model.
    */
   public List<Test> validateXsdWithNdr(List<File> files, Boolean skipNiem) throws Exception {
+    return this.validateXsdWithNdr(files, skipNiem, null);
+  }
+
+  /**
+   * Validates schemas against NDR rules using a supplied or generated XML Catalog.
+   *
+   * @param files schemas to validate
+   * @param skipNiem whether reserved NIEM schemas are skipped
+   * @param suppliedCatalog optional archive XML Catalog
+   * @return NDR validation tests
+   * @throws Exception when catalog preparation or validation fails
+   */
+  public List<Test> validateXsdWithNdr(List<File> files, Boolean skipNiem, File suppliedCatalog)
+      throws Exception {
 
     List<Test> tests = new LinkedList<>();
 
@@ -238,6 +271,33 @@ public class NdrValidationService {
     List<File> xsdFiles = files.stream()
         .filter(file -> file.getName().toLowerCase(Locale.ROOT).endsWith(".xsd")).toList();
 
+    File effectiveCatalog = suppliedCatalog;
+    boolean generatedCatalog = false;
+    if (effectiveCatalog == null) {
+      effectiveCatalog = this.xmlCatalogService.generateTemporary(xsdFiles);
+      generatedCatalog = true;
+    }
+
+    try {
+      return this.evaluateNdrFiles(xsdFiles, skipNiem, xpath, effectiveCatalog, tests);
+    }
+    finally {
+      if (generatedCatalog && effectiveCatalog != null) {
+        try {
+          Files.deleteIfExists(effectiveCatalog.toPath());
+        }
+        catch (IOException exception) {
+          log.warn("Unable to delete generated NDR XML Catalog {}", effectiveCatalog, exception);
+        }
+      }
+    }
+  }
+
+  /**
+   * Evaluates each schema against its selected NDR stylesheet.
+   */
+  private List<Test> evaluateNdrFiles(List<File> xsdFiles, Boolean skipNiem, XPath xpath,
+      File effectiveCatalog, List<Test> tests) throws Exception {
     for (File file : xsdFiles) {
       Test test = new Test("validate-ndr",
           "Validate NIEM XML schemas against NDR conformance rules");
@@ -301,6 +361,7 @@ public class NdrValidationService {
       File tempResultsFiles = FileUtils.createTempFile("validation-ndr", "xml");
       try {
         Xslt30Transformer transformer = stylesheet.load30();
+        transformer.setStylesheetParameters(this.catalogParameter(effectiveCatalog));
         // Serializer out = this.processor.newSerializer(new File(file.getName() + "-results.xml"));
         Serializer out = this.processor.newSerializer(tempResultsFiles);
         out.setOutputProperty(Serializer.Property.METHOD, "xml");
@@ -312,16 +373,110 @@ public class NdrValidationService {
         tests.addAll(ndrResults);
       }
       catch (Exception exception) {
-        this.failTest(tests, test, file,
-            "Unable to run NDR validation for schema.", exception);
+        if (this.isBlockedCatalogResource(exception)) {
+          this.blockCatalogEvaluation(tests, test, file, exception);
+        }
+        else if (this.isUnavailableCatalogResource(exception)) {
+          this.deferCatalogEvaluation(tests, test, file, exception);
+        }
+        else {
+          this.failTest(tests, test, file,
+              "Unable to run NDR validation for schema.", exception);
+        }
       }
       finally {
         FileUtils.deleteTempFileQuietly(tempResultsFiles.toPath());
       }
     }
-
     return tests;
+  }
 
+  /**
+   * Builds the Saxon stylesheet parameter containing the catalog document node.
+   */
+  private Map<QName, XdmValue> catalogParameter(File catalogFile) throws SaxonApiException {
+    XdmNode catalog = this.processor.newDocumentBuilder().build(new StreamSource(catalogFile));
+    Map<QName, XdmValue> parameters = new LinkedHashMap<>();
+    parameters.put(new QName("xml-catalog"), catalog);
+    return parameters;
+  }
+
+  /**
+   * Records an NDR check that could not resolve an optional catalog dependency.
+   */
+  private void deferCatalogEvaluation(List<Test> tests, Test test, File file,
+      Exception exception) {
+    this.recordUnavailableCatalogEvaluation(tests, test, file, exception,
+        "xml_catalog_unresolved_namespace",
+        "NDR validation was not evaluated because an XML Catalog dependency was unavailable.");
+  }
+
+  /**
+   * Records an NDR check prevented by an external or unsafe catalog resource.
+   */
+  private void blockCatalogEvaluation(List<Test> tests, Test test, File file,
+      Exception exception) {
+    this.recordUnavailableCatalogEvaluation(tests, test, file, exception,
+        "xml_catalog_external_target",
+        "NDR validation was blocked because an XML Catalog resource was not allowed.");
+    test.markBlocked(test.reasonCode);
+    tests.remove(test);
+    tests.add(test);
+  }
+
+  /**
+   * Adds an unset result for a catalog-dependent check that did not run.
+   */
+  private void recordUnavailableCatalogEvaluation(List<Test> tests, Test test, File file,
+      Exception exception, String reasonCode, String message) {
+    TestResult result = new TestResult(test.id);
+    result.status = Status.unset;
+    result.message = message;
+    result.comment = exception.getLocalizedMessage() == null
+        ? "" : exception.getLocalizedMessage();
+    result.location = file.getName();
+    test.category = "validation";
+    test.severity = Severity.info;
+    test.status = Status.unset;
+    test.comments = message;
+    test.results.add(result);
+    test.markInsufficientInformation(reasonCode);
+    tests.add(test);
+  }
+
+  /**
+   * Identifies evaluator errors caused by a forbidden catalog resource.
+   */
+  private boolean isBlockedCatalogResource(Exception exception) {
+    String message = this.exceptionMessage(exception);
+    return message.contains("external") || message.contains("archive_escape")
+        || message.contains("access denied") || message.contains("not allowed")
+        || message.contains("disallowed");
+  }
+
+  /**
+   * Identifies evaluator errors caused by an unavailable catalog dependency.
+   */
+  private boolean isUnavailableCatalogResource(Exception exception) {
+    String message = this.exceptionMessage(exception);
+    return message.contains("xml-catalog-not-set") || message.contains("xml catalog")
+        && (message.contains("resolve") || message.contains("missing")
+            || message.contains("cannot find") || message.contains("not found"));
+  }
+
+  /**
+   * Returns a normalized message from an exception chain.
+   */
+  private String exceptionMessage(Exception exception) {
+    StringBuilder message = new StringBuilder();
+    Throwable current = exception;
+    while (current != null) {
+      if (current.getMessage() != null) {
+        message.append(' ').append(current.getMessage());
+      }
+      current = current.getCause();
+    }
+    return message.toString().toLowerCase(Locale.ROOT);
   }
 
   /**
@@ -359,6 +514,9 @@ public class NdrValidationService {
     test.comments = message;
     test.results.add(result);
     test.endTest();
+    test.markExecutionError("ndr_evaluator_error");
+    result.evaluationState = test.evaluationState;
+    result.reasonCode = test.reasonCode;
     tests.add(test);
   }
 
@@ -399,6 +557,7 @@ public class NdrValidationService {
         test.ruleUrl = this.getRuleUrl(ndrKey, ruleId);
         test.results = new LinkedList<>();
         test.ran = true;
+        test.evaluationState = Test.EvaluationState.evaluated;
         test.description = ruleTitle;
         test.notes = String.format("Validated %s with NDR %s rules", filename, ndrKey);
 
@@ -555,6 +714,8 @@ public class NdrValidationService {
     test.severity = Severity.info;
     test.comments = "Validation succeeded";
     test.ran = true;
+    test.evaluationState = Test.EvaluationState.evaluated;
+    result.evaluationState = test.evaluationState;
   }
 
   /**

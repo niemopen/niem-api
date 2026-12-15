@@ -44,6 +44,7 @@ CMF endpoints that internally page results preserve their CMF response format an
 ## Transform, Migration, QA, And Validation
 
 - `POST /transforms/models` accepts XSD or CMF multipart input and returns CMF, XSD, RDF/Turtle, or JSON Schema output.
+- `POST /xml-catalog` creates an XML Catalog from an XSD ZIP and returns the catalog with its intended archive-relative path in a response header.
 - `POST /migration/cmf` accepts a CMF multipart file and returns migrated CMF with JSON and CSV migration reports in a ZIP.
 - `GET /qa/rules` lists the model-QA rule catalog.
 - `POST /qa/runs` executes selected read-only QA rules and returns JSON or CSV reports.

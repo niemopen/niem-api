@@ -39,6 +39,12 @@ public class TestResult {
   @Builder.Default
   public Status status = Status.unset;
 
+  /** Machine-readable state of the owning validation check. */
+  public Test.EvaluationState evaluationState;
+
+  /** Machine-readable reason for the evaluation state. */
+  public String reasonCode;
+
   public String prefix;
   public String entity;
   public String entityCategory;

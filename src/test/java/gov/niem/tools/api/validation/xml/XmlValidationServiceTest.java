@@ -7,6 +7,7 @@ import gov.niem.tools.api.validation.TestResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -342,6 +343,23 @@ public class XmlValidationServiceTest {
     gov.niem.tools.api.validation.Test test = xmlValidationService.validateXmlCatalog(catalog);
 
     assertEquals(0, test.countErrors());
+  }
+
+  /**
+   * Reports archive-dependent checks as unavailable for a standalone catalog request.
+   */
+  @Test
+  public void reportsUnavailableArchiveChecks() {
+    List<gov.niem.tools.api.validation.Test> tests =
+        xmlValidationService.createUnavailableXmlCatalogChecks();
+
+    assertEquals(4, tests.size());
+    assertTrue(tests.stream().allMatch(test ->
+         test.evaluationState
+             == gov.niem.tools.api.validation.Test.EvaluationState.insufficient_info
+             && "xml_catalog_unavailable".equals(test.reasonCode)
+             && !test.ran
+             && test.status == TestResult.Status.unset), tests.toString());
   }
 
   /**

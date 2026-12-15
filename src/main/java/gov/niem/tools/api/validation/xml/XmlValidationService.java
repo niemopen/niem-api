@@ -10,8 +10,14 @@ import gov.niem.tools.api.validation.ValidationUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
@@ -21,6 +27,9 @@ import lombok.extern.log4j.Log4j2;
 import net.lingala.zip4j.exception.ZipException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
 /**
@@ -203,7 +212,9 @@ public class XmlValidationService {
 
       xmlTest.status = Status.error;
       xmlTest.severity = Test.Severity.error;
-      xmlTest.ran = false;
+      xmlTest.markInsufficientInformation("xml_schema_unavailable");
+      result.evaluationState = xmlTest.evaluationState;
+      result.reasonCode = xmlTest.reasonCode;
       xmlTest.category = "validation";
       xmlTest.results.add(result);
       xmlTest.comments = result.message;
@@ -331,6 +342,266 @@ public class XmlValidationService {
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);
     }
+  }
+
+  /**
+   * Creates the archive-dependent XML Catalog checks for a standalone catalog request.
+   *
+   * <p>The structural catalog check remains evaluated by {@link #validateXmlCatalog(File)};
+   * these checks explicitly record that archive resolution was unavailable rather than treating
+   * the absent archive as a catalog failure.
+   *
+   * @return archive checks with insufficient-information state
+   */
+  public List<Test> createUnavailableXmlCatalogChecks() {
+    String[] checks = {
+      "xml_catalog_target_resolution",
+      "xml_catalog_next_catalog_resolution",
+      "xml_catalog_schema_namespace_matching",
+      "xml_catalog_schema_coverage"
+    };
+    List<Test> tests = new LinkedList<>();
+    for (String testId : checks) {
+      Test test = this.createTest(testId, "Validate XML Catalog archive resources");
+      test.status = Status.unset;
+      TestResult result = new TestResult(testId);
+      result.status = Status.unset;
+      test.results.add(result);
+      test.comments = "XML Catalog archive resources were not provided.";
+      test.markInsufficientInformation("xml_catalog_unavailable");
+      result.message = test.comments;
+      tests.add(test);
+    }
+    return tests;
+  }
+
+  /**
+   * Validates an XSD ZIP containing an XML Catalog and performs archive-local catalog checks.
+   *
+   * @param upload ZIP containing schemas and an XML Catalog
+   * @return structural, path, namespace, and coverage checks
+   * @throws Exception when the upload cannot be extracted or inspected
+   */
+  public List<Test> validateXmlCatalogZip(MultipartFile upload) throws Exception {
+    ValidationUtils.requireNonEmptyUpload(upload);
+    if (!"zip".equals(FileUtils.getFileExtension(upload))) {
+      throw new BadRequestException("An XML Catalog ZIP archive is required.");
+    }
+    Path tempPath = ValidationUtils.createTempFolder();
+    try {
+      Path zipPath = FileUtils.saveFile(upload, tempPath);
+      Path archivePath = tempPath.resolve("archive");
+      ZipUtils.unzip(zipPath, archivePath);
+      List<Path> catalogs = FileUtils.getFilePathsFromDirWithFilename(archivePath,
+          "xml-catalog.xml");
+      if (catalogs.size() != 1) {
+        throw new BadRequestException("ZIP archive must contain exactly one xml-catalog.xml");
+      }
+      return this.validateXmlCatalogArchive(catalogs.get(0).toFile(), archivePath);
+    }
+    catch (SAXException exception) {
+      throw new BadRequestException("Unable to parse XML catalog: " + exception.getMessage());
+    }
+    catch (BadRequestException exception) {
+      throw exception;
+    }
+    catch (Exception exception) {
+      throw new BadRequestException("Unable to validate XML catalog: " + exception.getMessage());
+    }
+    finally {
+      FileUtils.deleteTempDirQuietly(tempPath);
+    }
+  }
+
+  /**
+   * Performs archive-local XML Catalog graph and schema checks.
+   */
+  private List<Test> validateXmlCatalogArchive(File rootCatalog, Path archivePath)
+      throws Exception {
+    List<Test> tests = new LinkedList<>();
+    tests.add(this.validateXmlCatalog(rootCatalog));
+
+    Test targetTest = this.createArchiveCatalogTest("xml_catalog_target_resolution",
+        "Validate XML Catalog schema targets");
+    Test nextCatalogTest = this.createArchiveCatalogTest("xml_catalog_next_catalog_resolution",
+        "Validate XML Catalog linked catalogs");
+    Test namespaceTest = this.createArchiveCatalogTest("xml_catalog_schema_namespace_matching",
+        "Validate XML Catalog schema namespaces");
+    Test coverageTest = this.createArchiveCatalogTest("xml_catalog_schema_coverage",
+        "Report schemas omitted from the XML Catalog");
+    Map<String, Path> mappings = new java.util.LinkedHashMap<>();
+    Set<Path> reachableSchemas = new HashSet<>();
+    Set<Path> visitedCatalogs = new HashSet<>();
+    this.inspectCatalog(rootCatalog.toPath(), archivePath, visitedCatalogs, mappings,
+        reachableSchemas, targetTest, nextCatalogTest, namespaceTest);
+
+    List<Path> schemaPaths = FileUtils.getFilePathsFromDirWithExtension(archivePath, ".xsd");
+    for (Path schemaPath : schemaPaths) {
+      if (!reachableSchemas.contains(schemaPath.toAbsolutePath().normalize())) {
+        TestResult result = new TestResult(coverageTest.id);
+        result.status = Status.info;
+        result.message = "Schema is not directly mapped by the supplied XML Catalog.";
+        result.location = this.archiveRelativePath(archivePath, schemaPath);
+        result.evaluationState = Test.EvaluationState.evaluated;
+        result.reasonCode = "xml_catalog_schema_omission";
+        coverageTest.results.add(result);
+      }
+    }
+    if (coverageTest.results.isEmpty()) {
+      this.addPassedArchiveResult(coverageTest, rootCatalog.getName());
+    }
+    else {
+      coverageTest.status = Status.info;
+      coverageTest.severity = Test.Severity.info;
+      coverageTest.comments = "XML Catalog schema coverage includes informational omissions.";
+      coverageTest.endTest();
+    }
+    this.finishArchiveTest(targetTest, "XML Catalog schema targets validated");
+    this.finishArchiveTest(nextCatalogTest, "XML Catalog linked catalogs validated");
+    this.finishArchiveTest(namespaceTest, "XML Catalog schema namespaces validated");
+    tests.add(targetTest);
+    tests.add(nextCatalogTest);
+    tests.add(namespaceTest);
+    tests.add(coverageTest);
+    return tests;
+  }
+
+  /**
+   * Recursively inspects supported catalog URI and nextCatalog entries.
+   */
+  private void inspectCatalog(Path catalogPath, Path archivePath, Set<Path> visitedCatalogs,
+      Map<String, Path> mappings, Set<Path> reachableSchemas, Test targetTest,
+      Test nextCatalogTest, Test namespaceTest) throws Exception {
+    Path normalizedCatalog = catalogPath.toAbsolutePath().normalize();
+    if (!visitedCatalogs.add(normalizedCatalog)) {
+      this.addArchiveError(nextCatalogTest, "XML Catalog cycle detected.",
+          this.archiveRelativePath(archivePath, normalizedCatalog), "xml_catalog_cycle");
+      return;
+    }
+    Document document = ValidationUtils.getSecureCatalogDocument(normalizedCatalog.toFile());
+    NodeList uriNodes = document.getElementsByTagNameNS(
+        "urn:oasis:names:tc:entity:xmlns:xml:catalog", "uri");
+    for (int index = 0; index < uriNodes.getLength(); index++) {
+      Element uri = (Element) uriNodes.item(index);
+      String name = uri.getAttribute("name");
+      String value = uri.getAttribute("uri");
+      Path target = this.resolveArchiveTarget(normalizedCatalog, value, archivePath);
+      if (target == null || !Files.isRegularFile(target)) {
+        this.addArchiveError(targetTest, "XML Catalog target is missing or unsafe.", value,
+            target == null ? "xml_catalog_archive_escape" : "xml_catalog_missing_target");
+        continue;
+      }
+      reachableSchemas.add(target.toAbsolutePath().normalize());
+      Path previous = mappings.putIfAbsent(name, target);
+      if (previous != null && !previous.equals(target)) {
+        this.addArchiveError(targetTest, "XML Catalog namespace has multiple targets.", name,
+            "xml_catalog_ambiguous_target");
+      }
+      try {
+        Document schema = ValidationUtils.getDocument(target.toFile());
+        String namespace = schema.getDocumentElement().getAttribute("targetNamespace");
+        if (!name.equals(namespace)) {
+          this.addArchiveError(namespaceTest, "XML Catalog target namespace does not match.",
+              this.archiveRelativePath(archivePath, target), "xml_catalog_namespace_mismatch");
+        }
+      }
+      catch (Exception exception) {
+        this.addArchiveError(namespaceTest, "XML Catalog target is not a readable XSD.", value,
+            "xml_catalog_invalid_target");
+      }
+    }
+    NodeList nextNodes = document.getElementsByTagNameNS(
+        "urn:oasis:names:tc:entity:xmlns:xml:catalog", "nextCatalog");
+    for (int index = 0; index < nextNodes.getLength(); index++) {
+      Element nextCatalog = (Element) nextNodes.item(index);
+      String value = nextCatalog.getAttribute("catalog");
+      Path target = this.resolveArchiveTarget(normalizedCatalog, value, archivePath);
+      if (target == null || !Files.isRegularFile(target)) {
+        this.addArchiveError(nextCatalogTest, "Linked XML Catalog is missing or unsafe.", value,
+            target == null ? "xml_catalog_archive_escape" : "xml_catalog_missing_catalog");
+        continue;
+      }
+      this.inspectCatalog(target, archivePath, visitedCatalogs, mappings, reachableSchemas,
+          targetTest, nextCatalogTest, namespaceTest);
+    }
+  }
+
+  /**
+   * Resolves a relative catalog path within the extracted archive.
+   */
+  private Path resolveArchiveTarget(Path catalogPath, String value, Path archivePath) {
+    try {
+      URI uri = URI.create(value);
+      if (uri.isAbsolute() || value.startsWith("/")) {
+        return null;
+      }
+      Path target = catalogPath.getParent().resolve(value.replace('\\', '/')).normalize();
+      return target.startsWith(archivePath.toAbsolutePath().normalize()) ? target : null;
+    }
+    catch (IllegalArgumentException exception) {
+      return null;
+    }
+  }
+
+  /**
+   * Creates an archive check with an unset result collection.
+   */
+  private Test createArchiveCatalogTest(String id, String description) {
+    Test test = this.createTest(id, description);
+    test.startTest();
+    return test;
+  }
+
+  /**
+   * Records an archive-level catalog diagnostic.
+   */
+  private void addArchiveError(Test test, String message, String location, String reasonCode) {
+    TestResult result = new TestResult(test.id);
+    result.status = Status.error;
+    result.message = message;
+    result.location = location;
+    result.evaluationState = Test.EvaluationState.evaluated;
+    result.reasonCode = reasonCode;
+    test.results.add(result);
+  }
+
+  /**
+   * Adds a successful result to an archive check.
+   */
+  private void addPassedArchiveResult(Test test, String location) {
+    TestResult result = new TestResult(test.id);
+    result.status = Status.passed;
+    result.location = location;
+    result.evaluationState = Test.EvaluationState.evaluated;
+    test.results.add(result);
+  }
+
+  /**
+   * Finalizes an archive check and summarizes its diagnostics.
+   */
+  private void finishArchiveTest(Test test, String successMessage) {
+    if (test.results.isEmpty()) {
+      this.addPassedArchiveResult(test, "");
+    }
+    if (test.countErrors() > 0) {
+      test.status = Status.error;
+      test.severity = Test.Severity.error;
+      test.comments = "XML Catalog validation failed";
+    }
+    else {
+      test.status = Status.passed;
+      test.severity = Test.Severity.info;
+      test.comments = successMessage;
+    }
+    test.endTest();
+  }
+
+  /**
+   * Returns a stable archive-relative path for a diagnostic location.
+   */
+  private String archiveRelativePath(Path archivePath, Path path) {
+    return archivePath.toAbsolutePath().normalize().relativize(path.toAbsolutePath().normalize())
+        .toString().replace('\\', '/');
   }
 
 

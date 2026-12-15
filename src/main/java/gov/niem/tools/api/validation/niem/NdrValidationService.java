@@ -656,6 +656,7 @@ public class NdrValidationService {
         if (!seenTests.add(currentTest)) {
           continue;
         }
+        this.mergeMissingRuleMetadata(resultTest, currentTest);
         if (currentTest.results != null) {
           testResults.addAll(currentTest.results);
         }
@@ -673,6 +674,44 @@ public class NdrValidationService {
 
     return mergedTests;
 
+  }
+
+  /**
+   * Retains rule metadata when an executed test is anchored by a sparse duplicate.
+   *
+   * @param target test retained as the merged result anchor
+   * @param source duplicate test supplying optional metadata
+   */
+  private void mergeMissingRuleMetadata(Test target, Test source) {
+    target.description = this.firstMeaningful(target.description, source.description);
+    target.category = this.firstMeaningful(target.category, source.category);
+    target.component = this.firstMeaningful(target.component, source.component);
+    target.field = this.firstMeaningful(target.field, source.field);
+    target.scope = this.firstMeaningful(target.scope, source.scope);
+    target.source = this.firstMeaningful(target.source, source.source);
+    target.specId = this.firstMeaningful(target.specId, source.specId);
+    target.specUrl = this.firstMeaningful(target.specUrl, source.specUrl);
+    target.ruleNumber = this.firstMeaningful(target.ruleNumber, source.ruleNumber);
+    target.ruleUrl = this.firstMeaningful(target.ruleUrl, source.ruleUrl);
+    target.exampleValid = this.firstMeaningful(target.exampleValid, source.exampleValid);
+    target.exampleInvalid = this.firstMeaningful(target.exampleInvalid, source.exampleInvalid);
+    target.exceptions = this.firstMeaningful(target.exceptions, source.exceptions);
+    target.exceptionLabels = this.firstMeaningful(target.exceptionLabels, source.exceptionLabels);
+    target.notes = this.firstMeaningful(target.notes, source.notes);
+  }
+
+  /**
+   * Returns the first nonblank rule metadata value.
+   *
+   * @param targetValue value already retained by the merged test
+   * @param sourceValue value supplied by a duplicate test
+   * @return existing value unless it is blank and the source is meaningful
+   */
+  private String firstMeaningful(String targetValue, String sourceValue) {
+    if (targetValue == null || targetValue.isBlank()) {
+      return sourceValue == null || sourceValue.isBlank() ? targetValue : sourceValue;
+    }
+    return targetValue;
   }
 
   /**

@@ -317,6 +317,35 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Preserves rule metadata from a skipped duplicate when an executed test is the anchor.
+   */
+  @org.junit.jupiter.api.Test
+  public void preservesMetadataAcrossSkippedAndExecutedRules() throws Exception {
+    Test skippedTest = new Test("validate-ndr-rule_09-15");
+    skippedTest.description = "Canonical rule description";
+    skippedTest.ruleNumber = "rule_09-15";
+    skippedTest.ruleUrl = "https://example.test/rule";
+    skippedTest.notes = "Rule metadata";
+    skippedTest.results = new LinkedList<>();
+
+    Test executedTest = this.ruleTest(skippedTest.id, null, "finding");
+
+    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
+        List.class);
+    mergeResults.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
+        List.of(skippedTest, executedTest));
+
+    assertEquals(1, merged.size());
+    assertTrue(merged.get(0).ran);
+    assertEquals("Canonical rule description", merged.get(0).description);
+    assertEquals("rule_09-15", merged.get(0).ruleNumber);
+    assertEquals("https://example.test/rule", merged.get(0).ruleUrl);
+    assertEquals("Rule metadata", merged.get(0).notes);
+  }
+
+  /**
    * Builds a ran NDR rule test with one diagnostic result.
    */
   private Test ruleTest(String id, String description, String message) {

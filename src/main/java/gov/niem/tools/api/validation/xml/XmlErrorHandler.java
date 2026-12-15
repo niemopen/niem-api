@@ -30,6 +30,8 @@ public class XmlErrorHandler implements ErrorHandler {
 
   private boolean finalized;
 
+  private TestResult passedResult;
+
   @Getter
   private Test test;
 
@@ -67,6 +69,7 @@ public class XmlErrorHandler implements ErrorHandler {
   private void initTest() {
     this.test.results = new LinkedList<>();
     this.finalized = false;
+    this.passedResult = null;
     this.test.startTest();
   }
 
@@ -98,6 +101,7 @@ public class XmlErrorHandler implements ErrorHandler {
       result.entityCategory = "";
       result.comment = "";
       this.test.results.add(result);
+      this.passedResult = result;
     }
     else if (this.test.countErrors() > 0) {
       this.test.severity = Severity.error;
@@ -114,7 +118,27 @@ public class XmlErrorHandler implements ErrorHandler {
     return this.test;
   }
 
+  /**
+   * Reopens a finalized test when a late parser diagnostic arrives.
+   */
+  private void reopenForDiagnostic() {
+    if (!this.finalized) {
+      return;
+    }
+    this.finalized = false;
+    if (this.passedResult != null) {
+      this.test.results.removeIf(result -> result == this.passedResult);
+      this.passedResult = null;
+    }
+    this.test.ran = false;
+    this.test.runtime = 0F;
+    this.test.status = Status.unset;
+    this.test.severity = null;
+    this.test.comments = null;
+  }
+
   private void logIssue(TestResult.Status status, SAXParseException exception)  {
+    this.reopenForDiagnostic();
     TestResult result = new TestResult(this.test.id);
     result.status = status;
     result.message = exception.getLocalizedMessage() == null

@@ -144,7 +144,7 @@ Deployment and public-link behavior may also use `APP_BASE_URL`, `APP_CORS_ALLOW
 
 - Public model endpoints are read-only; model-management writes require separate authentication, authorization, audit, validation, lifecycle, and conflict decisions.
 - Version and namespace CMF assembly remains partial for some higher-level objects.
-- NDR 6 validation currently uses an older mapped rule set rather than the latest PSD01 rules.
+- NDR 6 validation uses the official NIEM Open REF, EXT, and SUB rule artifacts with native rule identifiers.
 - Some search filters, pagination contracts, generated-output comparisons, migration reports, and deployment checks are not complete.
 - Uploaded-file cleanup, archive limits, resource restrictions, and broad security regression coverage are not yet sufficient for larger workflows.
 

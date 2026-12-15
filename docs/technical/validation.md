@@ -33,11 +33,26 @@ The same protected SAX source is used for XML instance and catalog validation, s
 
 ## NDR Validation
 
-`NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and 6.0 REF/EXT targets plus NDR 6.0 MSG/SUB targets.
+`NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and the official NDR 6.0 REF/EXT/SUB targets.
 
 NDR results are parsed from SVRL into `Test` and `TestResult` objects, with XPath-derived entity locations where possible. Compiled stylesheets are shared as immutable Saxon executables, while each request creates its own transformer. Validation results default to JSON and can be returned as CSV after common duplicate-test and duplicate-result normalization.
 
-NDR 6 currently uses an older NDR 5-based rule set with a rule-number mapping file rather than the latest PSD01 rules. NDR 3 contains the deliberate rule adjustments listed below.
+NDR 6 uses the official NIEM Open generated NDR 6.0 rule artifacts and their native rule identifiers. NDR 3 contains the deliberate rule adjustments listed below.
+
+### NDR 6 rule source
+
+The official NIEM Open Project repository is [niemopen/niem-naming-design-rules](https://github.com/niemopen/niem-naming-design-rules). NDR 6.0 is an approved OASIS Standard; the [OASIS NDR 6.0 documents](https://docs.oasis-open.org/niemopen/ndr/v6.0/os/) are normative when the generated artifacts and specification differ.
+
+The repository's machine-readable NDR 6 rule set is under [`sch/`](https://github.com/niemopen/niem-naming-design-rules/tree/main/sch). The generated stylesheets to use when replacing the bundled resources are:
+
+- [`refTarget-6.0.xsl`](https://github.com/niemopen/niem-naming-design-rules/blob/main/sch/refTarget-6.0.xsl) and [`refTarget-6.0.sch`](https://github.com/niemopen/niem-naming-design-rules/blob/main/sch/refTarget-6.0.sch) for reference schema documents.
+- [`extTarget-6.0.xsl`](https://github.com/niemopen/niem-naming-design-rules/blob/main/sch/extTarget-6.0.xsl) and [`extTarget-6.0.sch`](https://github.com/niemopen/niem-naming-design-rules/blob/main/sch/extTarget-6.0.sch) for extension schema documents.
+- [`subTarget-6.0.xsl`](https://github.com/niemopen/niem-naming-design-rules/blob/main/sch/subTarget-6.0.xsl) and [`subTarget-6.0.sch`](https://github.com/niemopen/niem-naming-design-rules/blob/main/sch/subTarget-6.0.sch) for subset schema documents.
+
+The `.sch` files are assembled from the common source in [`sch/src`](https://github.com/niemopen/niem-naming-design-rules/tree/main/sch/src) and the individual rule files in [`sch/rule`](https://github.com/niemopen/niem-naming-design-rules/tree/main/sch/rule). The `.xsl` files are the compiled Schematron artifacts with their includes resolved. The source revision must be pinned when these files are imported so that the bundled rule resources and native NDR 6 rule identifiers remain reproducible. The current repository also contains `ndr-functions.xsl` under `sch/src`, which is the source for the catalog-dependent NDR functions.
+
+The repository documents reference, extension, and subset as the three NDR 6 XSD conformance targets. Message-target requests are not selected because the official generated artifact set does not provide a separate NDR 6 message-target stylesheet.
+
 
 For NDR 3.0, the following rules are disabled because they were configured to always throw errors in the older rule set and were later changed to text rules in NDR 4.0:
 

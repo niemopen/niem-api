@@ -179,10 +179,10 @@ public class NdrValidationResultTest {
   }
 
   /**
-   * Reports an explicit empty NDR 6.0 mapping as a legacy-only rule.
+   * Preserves native NDR 6.0 rule identifiers without a legacy mapping.
    */
   @org.junit.jupiter.api.Test
-  public void reportsEmptyNdrSixMapping() throws Exception {
+  public void preservesNativeNdrSixRuleIdentifiers() throws Exception {
     Path schema = tempDir.resolve("schema.xsd");
     Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
         + " targetNamespace=\"urn:test\"/>");
@@ -201,148 +201,9 @@ public class NdrValidationResultTest {
 
     assertEquals(1, tests.size());
     assertEquals("rule_5-1", tests.get(0).ruleNumber);
-    assertTrue(tests.get(0).ruleUrl.contains("naming-and-design-rules/5.0/"));
-    assertTrue(tests.get(0).notes.endsWith("NDR 5.0-only rule."));
+    assertTrue(tests.get(0).ruleUrl.contains("niem-naming-design-rules/ndr-v6.0"));
+    assertFalse(tests.get(0).notes.contains("legacy rule mapping"));
     assertEquals(TestResult.Status.error, tests.get(0).status);
-  }
-
-  /**
-   * Merges findings from legacy rules that map to one NDR 6.0 rule in input order.
-   */
-  @org.junit.jupiter.api.Test
-  public void mergesMappedRuleFindingsDeterministically() throws Exception {
-    Test first = this.ruleTest("validate-ndr-rule_09-15", "first description", "first");
-    Test second = this.ruleTest("validate-ndr-rule_09-15", "second description", "second");
-    first.runtime = 1.25F;
-    second.runtime = 0.75F;
-
-    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
-        List.class);
-    mergeResults.setAccessible(true);
-    @SuppressWarnings("unchecked")
-    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
-        List.of(first, second));
-
-    assertEquals(1, merged.size());
-    assertEquals("first description", merged.get(0).description);
-    assertEquals(2F, merged.get(0).runtime, 0.0001F);
-    assertEquals(List.of("first", "second"), merged.get(0).results.stream()
-        .map(result -> result.message).toList());
-  }
-
-  /**
-   * Avoids duplicating NDR findings when the same test object is referenced repeatedly.
-   */
-  @org.junit.jupiter.api.Test
-  public void doesNotDoubleCountRepeatedNdrTestReferences() throws Exception {
-    Test test = this.ruleTest("validate-ndr-rule_09-15", "rule description", "finding");
-    test.runtime = 1.5F;
-
-    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
-        List.class);
-    mergeResults.setAccessible(true);
-    @SuppressWarnings("unchecked")
-    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
-        List.of(test, test));
-
-    assertEquals(1, merged.size());
-    assertEquals(1, merged.get(0).results.size());
-    assertEquals(1.5F, merged.get(0).runtime, 0.0001F);
-  }
-
-  /**
-   * Ignores malformed NDR merge inputs without aborting valid rule aggregation.
-   */
-  @org.junit.jupiter.api.Test
-  public void ignoresMalformedNdrMergeInputs() throws Exception {
-    Test validTest = this.ruleTest("validate-ndr-rule_09-15", "rule description", "finding");
-    List<Test> inputs = new LinkedList<>();
-    inputs.add(null);
-    inputs.add(new Test(""));
-    inputs.add(new Test("   "));
-    inputs.add(validTest);
-
-    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
-        List.class);
-    mergeResults.setAccessible(true);
-    @SuppressWarnings("unchecked")
-    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(), inputs);
-
-    assertEquals(1, merged.size());
-    assertEquals(validTest.id, merged.get(0).id);
-    assertTrue(merged.get(0).ran);
-  }
-
-  /**
-   * Treats an absent NDR merge input list as an empty result.
-   */
-  @org.junit.jupiter.api.Test
-  public void handlesMissingNdrMergeInputs() throws Exception {
-    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
-        List.class);
-    mergeResults.setAccessible(true);
-
-    @SuppressWarnings("unchecked")
-    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
-        new Object[] {null});
-
-    assertTrue(merged.isEmpty());
-  }
-
-  /**
-   * Preserves skipped NDR rule tests when no grouped test was executed.
-   */
-  @org.junit.jupiter.api.Test
-  public void preservesSkippedNdrTestsDuringMerge() throws Exception {
-    Test skippedTest = new Test("validate-ndr-rule_09-15", "Skipped rule");
-    skippedTest.ran = false;
-    skippedTest.results = new LinkedList<>();
-    TestResult result = new TestResult(skippedTest.id);
-    result.status = TestResult.Status.warning;
-    result.message = "Rule was skipped";
-    skippedTest.results.add(result);
-
-    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
-        List.class);
-    mergeResults.setAccessible(true);
-    @SuppressWarnings("unchecked")
-    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
-        List.of(skippedTest));
-
-    assertEquals(1, merged.size());
-    assertFalse(merged.get(0).ran);
-    assertEquals(TestResult.Status.warning, merged.get(0).status);
-    assertEquals(Test.Severity.warning, merged.get(0).severity);
-    assertEquals("Validation encountered warnings", merged.get(0).comments);
-  }
-
-  /**
-   * Preserves rule metadata from a skipped duplicate when an executed test is the anchor.
-   */
-  @org.junit.jupiter.api.Test
-  public void preservesMetadataAcrossSkippedAndExecutedRules() throws Exception {
-    Test skippedTest = new Test("validate-ndr-rule_09-15");
-    skippedTest.description = "Canonical rule description";
-    skippedTest.ruleNumber = "rule_09-15";
-    skippedTest.ruleUrl = "https://example.test/rule";
-    skippedTest.notes = "Rule metadata";
-    skippedTest.results = new LinkedList<>();
-
-    Test executedTest = this.ruleTest(skippedTest.id, null, "finding");
-
-    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
-        List.class);
-    mergeResults.setAccessible(true);
-    @SuppressWarnings("unchecked")
-    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
-        List.of(skippedTest, executedTest));
-
-    assertEquals(1, merged.size());
-    assertTrue(merged.get(0).ran);
-    assertEquals("Canonical rule description", merged.get(0).description);
-    assertEquals("rule_09-15", merged.get(0).ruleNumber);
-    assertEquals("https://example.test/rule", merged.get(0).ruleUrl);
-    assertEquals("Rule metadata", merged.get(0).notes);
   }
 
   /**

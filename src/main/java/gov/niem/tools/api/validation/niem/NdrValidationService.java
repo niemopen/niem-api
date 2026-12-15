@@ -7,30 +7,20 @@ import gov.niem.tools.api.validation.TestResult;
 import gov.niem.tools.api.validation.TestResult.Status;
 import gov.niem.tools.api.validation.ValidationUtils;
 
-import com.fasterxml.jackson.core.exc.StreamReadException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DatabindException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.xml.parsers.ParserConfigurationException;
@@ -44,6 +34,7 @@ import net.sf.saxon.s9api.Serializer;
 import net.sf.saxon.s9api.Xslt30Transformer;
 import net.sf.saxon.s9api.XsltCompiler;
 import net.sf.saxon.s9api.XsltExecutable;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
 import org.w3c.dom.NamedNodeMap;
@@ -99,7 +90,6 @@ public class NdrValidationService {
         this.buildTransformer(tempPath, "5.0", "ext", loadedStylesheets);
         this.buildTransformer(tempPath, "6.0", "ref", loadedStylesheets);
         this.buildTransformer(tempPath, "6.0", "ext", loadedStylesheets);
-        this.buildTransformer(tempPath, "6.0", "msg", loadedStylesheets);
         this.buildTransformer(tempPath, "6.0", "sub", loadedStylesheets);
         this.stylesheets = Map.copyOf(loadedStylesheets);
       }
@@ -118,10 +108,30 @@ public class NdrValidationService {
 
     String ndrKey = this.getNdrKey(version, target);
     String filepathString = String.format("niem-ndr-rules-%s.xsl", ndrKey);
-    File xslFile = FileUtils.file(tempPath + "/" + filepathString);
+    Path xslPath = tempPath.resolve(filepathString);
+    this.ensureNdrResource(tempPath, filepathString);
+    this.ensureNdrResource(tempPath, "ndr-functions-" + version + ".xsl");
+    File xslFile = xslPath.toFile();
 
     XsltExecutable stylesheet = this.compiler.compile(xslFile);
     loadedStylesheets.put(ndrKey, stylesheet);
+  }
+
+  /**
+   * Ensures an NDR stylesheet dependency is available beside the compiled stylesheet.
+   */
+  private void ensureNdrResource(Path tempPath, String filename) throws IOException {
+    Path resourcePath = tempPath.resolve(filename);
+    if (Files.isRegularFile(resourcePath)) {
+      return;
+    }
+    ClassPathResource resource = new ClassPathResource("validation/ndr/" + filename);
+    if (!resource.exists()) {
+      throw new IOException("Missing NDR stylesheet resource: " + filename);
+    }
+    try (java.io.InputStream inputStream = resource.getInputStream()) {
+      Files.copy(inputStream, resourcePath);
+    }
   }
 
   private String getXsdNdrKey(String conformanceTargets) {
@@ -177,7 +187,7 @@ public class NdrValidationService {
         target = "ext";
         break;
       case "Message":
-        target = major >= 6 ? "msg" : null;
+        target = null;
         break;
       case "Subset":
         target = major >= 6 ? "sub" : null;
@@ -352,33 +362,13 @@ public class NdrValidationService {
     tests.add(test);
   }
 
-  private Map<String, String[]> loadRuleNumberMap()
-      throws StreamReadException, DatabindException, IOException {
-    ObjectMapper objectMapper = new ObjectMapper();
-    String resourcePath = "/validation/ndr/ndr-5.0-to-6.0-ruleNumbers.json";
-    try (InputStream inputStream = getClass().getResourceAsStream(resourcePath)) {
-      if (inputStream == null) {
-        throw new IOException("Missing NDR rule-number mapping resource: " + resourcePath);
-      }
-      return objectMapper.readValue(inputStream, new TypeReference<Map<String, String[]>>() {});
-    }
-  }
-
   /**
    * Convert results in a SVRL format into a validation report.
-   *
-   * @todo Remove NDR 5.0 to 6.0 rule number mapping code once changes to support new
-   *     NDR 6.0 rules are implemented and the 6.0 XSL files provide the real numbers.
    */
   private List<Test> processResults(File file, String filename, String ndrKey,
       Document document, XPath xpath) throws IOException, XPathExpressionException {
 
     List<Test> tests = new LinkedList<>();
-
-    Map<String, String[]> ruleNumberMap = null;
-    if (ndrKey.startsWith("6.0")) {
-      ruleNumberMap = this.loadRuleNumberMap();
-    }
 
     try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
       String line = reader.readLine();
@@ -402,42 +392,11 @@ public class NdrValidationService {
         line = this.readRequiredLine(reader, "rule title");
         final String ruleTitle = this.getRequiredAttribute(line, "name", "rule title");
 
-        // Handle 6.0 rule number mapping (first entry)
-        String[] updatedRuleNumbers = null;
-        if (ruleNumberMap != null) {
-          updatedRuleNumbers = ruleNumberMap.get(ruleId);
-          if (updatedRuleNumbers != null && updatedRuleNumbers.length > 0) {
-            // Replace parsed rule number with first entry from the mapping
-            ruleId = updatedRuleNumbers[0];
-          }
-        }
-
         Test test = new Test("validate-ndr-" + ruleId);
         test.startTest();
 
-        // Fix inconsistent rule number formatting
-        test.id = test.id.replace("rule1", "rule_1");
-        test.id = test.id.replace("rule7", "rule_7");
-        test.id = test.id.replace("rule8", "rule_8");
-        test.id = test.id.replace("rule9", "rule_9");
-
-        // Add leading zero to fix rule sort
-        String ruleNumber = ruleId.replace("rule", "").replace("_", "");
-        int majorDigit = Integer.parseInt(ruleNumber.split("-")[0]);
-        int minorDigit = Integer.parseInt(ruleNumber.split("-")[1]);
-
-        // Pad major and minor digit with a leading zero if needed for sorting
-        test.id = "validate-ndr-rule_"
-            + String.format("%02d", majorDigit) + "-"
-            + String.format("%02d", minorDigit);
-
         test.ruleNumber = ruleId;
-        String ruleUrlKey = ndrKey;
-        if (ndrKey.startsWith("6.0")
-            && (updatedRuleNumbers == null || updatedRuleNumbers.length == 0)) {
-          ruleUrlKey = "5.0-" + ndrKey.substring(ndrKey.indexOf('-') + 1);
-        }
-        test.ruleUrl = this.getRuleUrl(ruleUrlKey, ruleId);
+        test.ruleUrl = this.getRuleUrl(ndrKey, ruleId);
         test.results = new LinkedList<>();
         test.ran = true;
         test.description = ruleTitle;
@@ -492,25 +451,7 @@ public class NdrValidationService {
             this.getLocation(result, expression, document, xpath);
           }
 
-          // Temporary special processing for 6.0 rules.  Structural SVRL nodes such as
-          // fired-rule do not create findings and must not receive mapped-rule comments.
-          if (result.status != Status.unset && ndrKey.startsWith("6.0")) {
-            if (updatedRuleNumbers != null && updatedRuleNumbers.length > 1) {
-              // Note the additional 6.0 rule numbers when one 5.0 rule maps to multiple 6.0 rules
-              String[] remainingRuleNumbers = Arrays.copyOfRange(updatedRuleNumbers,
-                  1, updatedRuleNumbers.length);
-              result.comment += String.format(" Also see NDR 6.0 rule(s) %s",
-                  String.join(", ", remainingRuleNumbers));
-            }
-          }
-
           line = reader.readLine();
-        }
-
-        if (ndrKey.startsWith("6.0")
-            && (updatedRuleNumbers == null || updatedRuleNumbers.length == 0)) {
-          // 5.0 rule number did not map to 6.0 rule set. Keep ruleNumber stable for clients.
-          test.notes += " NDR 5.0-only rule.";
         }
 
         if (test.results.isEmpty()) {
@@ -526,10 +467,6 @@ public class NdrValidationService {
         tests.add(test);
         // }
       }
-    }
-
-    if (ndrKey.startsWith("6.0")) {
-      tests = processNdr6Results(tests);
     }
 
     Collections.sort(tests, Comparator.comparing(Test::getId));
@@ -618,100 +555,6 @@ public class NdrValidationService {
     test.severity = Severity.info;
     test.comments = "Validation succeeded";
     test.ran = true;
-  }
-
-  /**
-   * TODO: Still using NDR 5.0 Schematron rules with updated NDR 6.0 rule numbers.
-   * Some rules map 1 or many to many.  Need to combined results for those cases
-   * where multiple rules map to one NDR 6.0 rule.
-   */
-  private List<Test> processNdr6Results(List<Test> tests) {
-
-    if (tests == null || tests.isEmpty()) {
-      return new LinkedList<>();
-    }
-
-    List<Test> validTests = tests.stream()
-        .filter(test -> test != null && test.id != null && !test.id.isBlank())
-        .toList();
-    List<String> testIdList = validTests.stream().map(Test::getId).toList();
-    Set<String> testIdSet = new LinkedHashSet<>(testIdList);
-    List<Test> mergedTests = new LinkedList<>();
-
-    for (String testId : testIdSet) {
-
-      List<Test> filteredTests = validTests.stream()
-          .filter(test -> test.id.equals(testId))
-          .toList();
-
-      Optional<Test> ranTest = filteredTests.stream()
-          .filter(test -> test.ran)
-          .findFirst();
-      Test resultTest = ranTest.orElse(filteredTests.get(0));
-
-      List<TestResult> testResults = new LinkedList<>();
-      float runtime = 0F;
-      Set<Test> seenTests = Collections.newSetFromMap(new IdentityHashMap<>());
-      for (Test currentTest : filteredTests) {
-        if (!seenTests.add(currentTest)) {
-          continue;
-        }
-        this.mergeMissingRuleMetadata(resultTest, currentTest);
-        if (currentTest.results != null) {
-          testResults.addAll(currentTest.results);
-        }
-        if (currentTest.ran) {
-          runtime += currentTest.runtime;
-        }
-      }
-      resultTest.results = testResults;
-      resultTest.runtime = runtime;
-      resultTest.ran = ranTest.isPresent();
-      NdrValidationService.updateTestMetadata(resultTest);
-      mergedTests.add(resultTest);
-
-    }
-
-    return mergedTests;
-
-  }
-
-  /**
-   * Retains rule metadata when an executed test is anchored by a sparse duplicate.
-   *
-   * @param target test retained as the merged result anchor
-   * @param source duplicate test supplying optional metadata
-   */
-  private void mergeMissingRuleMetadata(Test target, Test source) {
-    target.description = this.firstMeaningful(target.description, source.description);
-    target.category = this.firstMeaningful(target.category, source.category);
-    target.component = this.firstMeaningful(target.component, source.component);
-    target.field = this.firstMeaningful(target.field, source.field);
-    target.scope = this.firstMeaningful(target.scope, source.scope);
-    target.source = this.firstMeaningful(target.source, source.source);
-    target.specId = this.firstMeaningful(target.specId, source.specId);
-    target.specUrl = this.firstMeaningful(target.specUrl, source.specUrl);
-    target.ruleNumber = this.firstMeaningful(target.ruleNumber, source.ruleNumber);
-    target.ruleUrl = this.firstMeaningful(target.ruleUrl, source.ruleUrl);
-    target.exampleValid = this.firstMeaningful(target.exampleValid, source.exampleValid);
-    target.exampleInvalid = this.firstMeaningful(target.exampleInvalid, source.exampleInvalid);
-    target.exceptions = this.firstMeaningful(target.exceptions, source.exceptions);
-    target.exceptionLabels = this.firstMeaningful(target.exceptionLabels, source.exceptionLabels);
-    target.notes = this.firstMeaningful(target.notes, source.notes);
-  }
-
-  /**
-   * Returns the first nonblank rule metadata value.
-   *
-   * @param targetValue value already retained by the merged test
-   * @param sourceValue value supplied by a duplicate test
-   * @return existing value unless it is blank and the source is meaningful
-   */
-  private String firstMeaningful(String targetValue, String sourceValue) {
-    if (targetValue == null || targetValue.isBlank()) {
-      return sourceValue == null || sourceValue.isBlank() ? targetValue : sourceValue;
-    }
-    return targetValue;
   }
 
   /**

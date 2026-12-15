@@ -62,4 +62,29 @@ public class XmlErrorHandlerTest {
       Files.deleteIfExists(xmlPath);
     }
   }
+
+  /**
+   * Does not append duplicate success rows when XML validation is finalized twice.
+   */
+  @org.junit.jupiter.api.Test
+  public void finalizesOnlyOnce() throws Exception {
+    Path xmlPath = Files.createTempFile("validation-error-handler-", ".xml");
+    try {
+      Files.writeString(xmlPath, "<root/>\n");
+      gov.niem.tools.api.validation.Test test =
+          new gov.niem.tools.api.validation.Test("validate-xml");
+      XmlErrorHandler handler = new XmlErrorHandler(new File[] {xmlPath.toFile()},
+          new XmlNodeMap(), test);
+
+      handler.endTest();
+      float runtime = test.runtime;
+      handler.endTest();
+
+      assertEquals(1, test.results.size());
+      assertEquals(runtime, test.runtime, 0.0001F);
+    }
+    finally {
+      Files.deleteIfExists(xmlPath);
+    }
+  }
 }

@@ -28,6 +28,8 @@ public class XmlErrorHandler implements ErrorHandler {
 
   private String lastRelativePath = "";
 
+  private boolean finalized;
+
   @Getter
   private Test test;
 
@@ -64,6 +66,7 @@ public class XmlErrorHandler implements ErrorHandler {
    */
   private void initTest() {
     this.test.results = new LinkedList<>();
+    this.finalized = false;
     this.test.startTest();
   }
 
@@ -75,6 +78,10 @@ public class XmlErrorHandler implements ErrorHandler {
    * Stop the test run clock and summarize the test status in the comments.
    */
   public Test endTest() {
+    if (this.finalized) {
+      return this.test;
+    }
+
     if (this.exceptions.size() == 0) {
       // Log that the validation test passed successfully
       this.test.comments = "Validation succeeded";
@@ -103,6 +110,7 @@ public class XmlErrorHandler implements ErrorHandler {
       this.test.comments = "Validation encountered warnings";
     }
     this.test.endTest();
+    this.finalized = true;
     return this.test;
   }
 

@@ -231,6 +231,26 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Avoids duplicating NDR findings when the same test object is referenced repeatedly.
+   */
+  @org.junit.jupiter.api.Test
+  public void doesNotDoubleCountRepeatedNdrTestReferences() throws Exception {
+    Test test = this.ruleTest("validate-ndr-rule_09-15", "rule description", "finding");
+    test.runtime = 1.5F;
+
+    Method mergeResults = NdrValidationService.class.getDeclaredMethod("processNdr6Results",
+        List.class);
+    mergeResults.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<Test> merged = (List<Test>) mergeResults.invoke(new NdrValidationService(),
+        List.of(test, test));
+
+    assertEquals(1, merged.size());
+    assertEquals(1, merged.get(0).results.size());
+    assertEquals(1.5F, merged.get(0).runtime, 0.0001F);
+  }
+
+  /**
    * Builds a ran NDR rule test with one diagnostic result.
    */
   private Test ruleTest(String id, String description, String message) {

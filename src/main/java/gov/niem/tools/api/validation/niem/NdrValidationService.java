@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -643,7 +644,11 @@ public class NdrValidationService {
       if (ranTest.isPresent()) {
         List<TestResult> testResults = new LinkedList<>();
         float runtime = 0F;
+        Set<Test> seenTests = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Test currentTest : filteredTests) {
+          if (!seenTests.add(currentTest)) {
+            continue;
+          }
           if (currentTest.results != null) {
             testResults.addAll(currentTest.results);
           }

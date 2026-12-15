@@ -63,6 +63,36 @@ public class NdrValidationService {
 
   private volatile Map<String, XsltExecutable> stylesheets = Collections.emptyMap();
 
+  private static final String LEGACY_NDR_TARGET_PREFIX =
+      "http://reference.niem.gov/niem/specification/naming-and-design-rules/";
+  private static final String NDR_SIX_TARGET_PREFIX =
+      "https://docs.oasis-open.org/niemopen/ns/specification/NDR/";
+  private static final Pattern NDR_TARGET_PATTERN = Pattern.compile(
+      "^(?:" + Pattern.quote(LEGACY_NDR_TARGET_PREFIX) + "|"
+          + Pattern.quote(NDR_SIX_TARGET_PREFIX) + ")([^/#\\s]+)/#"
+          + "(Reference|Extension|Message|Subset)SchemaDocument$");
+
+  /**
+   * Describes the selected NDR rule set or the reason target selection could not proceed.
+   *
+   * @param key selected stylesheet key, or null when no supported target was found
+   * @param reasonCode machine-readable target classification
+   * @param message client-facing diagnostic
+   * @param comment additional target guidance
+   */
+  static record NdrTargetSelection(String key, String reasonCode, String message,
+      String comment) {
+
+    /**
+     * Determines whether this selection identifies a supported NDR rule set.
+     *
+     * @return true when a stylesheet key was selected
+     */
+    private boolean isSupported() {
+      return this.key != null;
+    }
+  }
+
   /**
    * Initializes NDR Schematron XSL rule files after application initialization.
    */
@@ -145,74 +175,107 @@ public class NdrValidationService {
     }
   }
 
-  private String getXsdNdrKey(String conformanceTargets) {
-
-    String regex;
-
-    if (conformanceTargets == null) {
-      return null;
-    }
-    else if (conformanceTargets.contains(
-        "http://reference.niem.gov/niem/specification/naming-and-design-rules/")) {
-      // NDR 3.0 - NDR 5.0
-      regex = "http://reference.niem.gov/niem/specification/naming-and-design-rules/(.*)/#(.*)SchemaDocument";
-    }
-    else if (conformanceTargets.contains(
-        "https://docs.oasis-open.org/niemopen/ns/specification/NDR/")) {
-      // NDR 6.0
-      regex = "https://docs.oasis-open.org/niemopen/ns/specification/NDR/(.*)/#(.*)SchemaDocument";
-    }
-    else {
-      return null;
+  /**
+   * Classifies the schema-level conformance target and selects its NDR stylesheet key.
+   *
+   * <p>Unknown, malformed, and recognized-but-unsupported targets are returned as diagnostics
+   * instead of being treated as a successful validation with no rule execution. Non-NDR targets
+   * may coexist with one supported NDR target because conformance-target attributes can identify
+   * more than one specification.
+   *
+   * @param conformanceTargets whitespace-separated conformance-target URI values
+   * @return supported selection or an explicit target diagnostic
+   */
+  NdrTargetSelection selectNdrTarget(String conformanceTargets) {
+    if (conformanceTargets == null || conformanceTargets.isBlank()) {
+      return new NdrTargetSelection(null, "ndr_conformance_target_missing",
+          "NO NDR CONFORMANCE TARGET FOUND.  UNABLE TO RUN VALIDATION TESTS.",
+          "Add an NDR conformance target to identify the rule set applicable to this schema.");
     }
 
-    Pattern pattern = Pattern.compile(regex);
-    Matcher matcher = pattern.matcher(conformanceTargets);
-
-    if (!matcher.find()) {
-      return null;
+    String unsupportedTarget = null;
+    String malformedTarget = null;
+    String supportedKey = null;
+    String supportedTarget = null;
+    for (String targetValue : conformanceTargets.trim().split("\\s+")) {
+      Matcher matcher = NDR_TARGET_PATTERN.matcher(targetValue);
+      if (matcher.matches()) {
+        String version = matcher.group(1);
+        String target = matcher.group(2);
+        int majorVersion = this.getMajorVersion(version);
+        String targetKey = switch (target) {
+          case "Reference" -> String.format("%s-ref", version);
+          case "Extension" -> String.format("%s-ext", version);
+          case "Subset" -> majorVersion >= 6 ? String.format("%s-sub", version) : null;
+          case "Message" -> null;
+          default -> null;
+        };
+        if (targetKey == null) {
+          unsupportedTarget = targetValue;
+        }
+        else if (supportedKey == null) {
+          supportedKey = targetKey;
+          supportedTarget = targetValue;
+        }
+        else if (!supportedKey.equals(targetKey)) {
+          return new NdrTargetSelection(null, "ndr_conformance_target_ambiguous",
+              "MULTIPLE NDR CONFORMANCE TARGETS FOUND.  UNABLE TO SELECT ONE RULE SET.",
+              "Keep one supported NDR schema conformance target on the schema.");
+        }
+      }
+      else if (targetValue.startsWith(LEGACY_NDR_TARGET_PREFIX)
+          || targetValue.startsWith(NDR_SIX_TARGET_PREFIX)) {
+        malformedTarget = targetValue;
+      }
     }
 
-    String version = matcher.group(1);
-    String target = matcher.group(2);
+    if (supportedKey != null) {
+      return new NdrTargetSelection(supportedKey, null, null, supportedTarget);
+    }
+    if (unsupportedTarget != null) {
+      return new NdrTargetSelection(null, "ndr_conformance_target_unsupported",
+          "NDR CONFORMANCE TARGET IS RECOGNIZED BUT NOT SUPPORTED.",
+          "The supplied target is not associated with a bundled NDR rule set: "
+              + unsupportedTarget);
+    }
+    if (malformedTarget != null) {
+      return new NdrTargetSelection(null, "ndr_conformance_target_invalid",
+          "NDR CONFORMANCE TARGET IS MALFORMED.  UNABLE TO RUN VALIDATION TESTS.",
+          "Correct the supplied NDR conformance target URI: " + malformedTarget);
+    }
+    return new NdrTargetSelection(null, "ndr_conformance_target_unknown",
+        "NDR CONFORMANCE TARGET IS UNKNOWN.  UNABLE TO RUN VALIDATION TESTS.",
+        "Use a supported NDR conformance target URI to identify the applicable rule set.");
+  }
 
+  /**
+   * Extracts the major version from a recognized NDR target version.
+   *
+   * @param version version component from a target URI
+   * @return parsed major version, or zero when it is not numeric
+   */
+  private int getMajorVersion(String version) {
     String majorVersion = version.contains(".")
         ? version.substring(0, version.indexOf('.')) : version;
-    if (majorVersion.isBlank()) {
-      return null;
-    }
-
-    int major;
     try {
-      major = Integer.parseInt(majorVersion);
+      return Integer.parseInt(majorVersion);
     }
     catch (NumberFormatException exception) {
-      return null;
+      return 0;
     }
-
-    switch (target) {
-      case "Reference":
-        target = "ref";
-        break;
-      case "Extension":
-        target = "ext";
-        break;
-      case "Message":
-        target = null;
-        break;
-      case "Subset":
-        target = major >= 6 ? "sub" : null;
-        break;
-      default:
-        return null;
-    }
-
-    return String.format("%s-%s", version, target);
-
   }
 
   private void skipTest(List<Test> tests, Test test, File file, Severity severity,
       Status status, String entityCategory, String message, String comment) {
+    this.skipTest(tests, test, file, severity, status, entityCategory, message, comment,
+        null);
+  }
+
+  /**
+   * Records a schema check that was not evaluated with an explicit diagnostic reason.
+   */
+  private void skipTest(List<Test> tests, Test test, File file, Severity severity,
+      Status status, String entityCategory, String message, String comment, String reasonCode) {
     log.info(String.format("%s - %s", file.getName(), message));
     TestResult result = new TestResult(test.id);
     result.status = status;
@@ -225,14 +288,14 @@ public class NdrValidationService {
     test.severity = severity;
     test.status = status;
     test.comments = message;
-    String reasonCode = message.contains("UNABLE TO RUN")
+    String effectiveReasonCode = reasonCode == null ? message.contains("UNABLE TO RUN")
         || message.startsWith("No target namespace")
-        ? "ndr_conformance_target_unavailable" : "ndr_policy_not_applicable";
-    if ("ndr_conformance_target_unavailable".equals(reasonCode)) {
-      test.markInsufficientInformation(reasonCode);
+        ? "ndr_conformance_target_unavailable" : "ndr_policy_not_applicable" : reasonCode;
+    if (!"ndr_policy_not_applicable".equals(effectiveReasonCode)) {
+      test.markInsufficientInformation(effectiveReasonCode);
     }
     else {
-      test.markNotApplicable(reasonCode);
+      test.markNotApplicable(effectiveReasonCode);
     }
     result.evaluationState = test.evaluationState;
     result.reasonCode = test.reasonCode;
@@ -342,20 +405,21 @@ public class NdrValidationService {
 
       String conformanceTargets = ValidationUtils.getXsdRootAttributeValue(document,
           xpath, "conformanceTargets");
+      NdrTargetSelection selection = this.selectNdrTarget(conformanceTargets);
 
-      String ndrKey = this.getXsdNdrKey(conformanceTargets);
-
-      if (ndrKey == null) {
-        String message = "NO NDR CONFORMANCE TARGET FOUND.  UNABLE TO RUN VALIDATION TESTS.";
-        String comment = "Unless this is an external standard, NIEM schemas should contain a conformance target which indicates which NDR rule set to use for conformance validation.  See https://niem.github.io/reference/concepts/namespace/#conformance-targets-1 for more.";
+      if (!selection.isSupported()) {
         this.skipTest(tests, test, file, Severity.warning, Status.warning,
-            "no ndr", message, comment);
+            "ndr target", selection.message(), selection.comment(), selection.reasonCode());
         continue;
       }
+      String ndrKey = selection.key();
       XsltExecutable stylesheet = this.stylesheets.get(ndrKey);
       if (stylesheet == null) {
-        String message = "NO MATCHING RULE SET FOUND.  UNABLE TO RUN VALIDATION TESTS.";
-        this.skipTest(tests, test, file, Severity.warning, Status.warning, null, message, "");
+        String message = "NDR CONFORMANCE TARGET HAS NO BUNDLED RULE SET.  UNABLE TO RUN "
+            + "VALIDATION TESTS.";
+        String comment = "No bundled stylesheet is available for target " + selection.comment();
+        this.skipTest(tests, test, file, Severity.warning, Status.warning,
+            "ndr target", message, comment, "ndr_rule_set_unavailable");
         continue;
       }
 

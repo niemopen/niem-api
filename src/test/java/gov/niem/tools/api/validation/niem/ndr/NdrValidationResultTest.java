@@ -8,6 +8,7 @@ import gov.niem.tools.api.validation.niem.ndr.NdrValidationService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -103,11 +104,68 @@ public class NdrValidationResultTest {
     assertFalse(skippedTest.ran);
     assertEquals(TestResult.Status.unset, skippedTest.status);
     assertEquals(Test.EvaluationState.insufficient_info, skippedTest.evaluationState);
-    assertEquals("ndr_conformance_target_unavailable", skippedTest.reasonCode);
+    assertEquals("ndr_conformance_target_missing", skippedTest.reasonCode);
     assertEquals(TestResult.Status.unset, skippedTest.results.get(0).status);
     assertEquals(Test.EvaluationState.insufficient_info,
         skippedTest.results.get(0).evaluationState);
     assertEquals("schema.xsd", skippedTest.results.get(0).location);
+  }
+
+  /**
+   * Selects the bundled stylesheet for each supported NDR target family.
+   */
+  @org.junit.jupiter.api.Test
+  public void selectsSupportedNdrTargetFamilies() {
+    NdrValidationService service = new NdrValidationService();
+
+    assertEquals("3.0-ref", service.selectNdrTarget(
+        "http://reference.niem.gov/niem/specification/naming-and-design-rules/3.0/"
+            + "#ReferenceSchemaDocument").key());
+    assertEquals("5.0-ext", service.selectNdrTarget(
+        "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+            + "#ExtensionSchemaDocument").key());
+    assertEquals("6.0-ref", service.selectNdrTarget(
+        "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+            + "#ReferenceSchemaDocument").key());
+    assertEquals("6.0-sub", service.selectNdrTarget(
+        "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+            + "#SubsetSchemaDocument").key());
+  }
+
+  /**
+   * Identifies target values that cannot be silently treated as successful validation.
+   */
+  @org.junit.jupiter.api.Test
+  public void classifiesMissingMalformedUnknownAndUnsupportedTargets() {
+    NdrValidationService service = new NdrValidationService();
+
+    assertEquals("ndr_conformance_target_missing", service.selectNdrTarget(null).reasonCode());
+    assertEquals("ndr_conformance_target_invalid", service.selectNdrTarget(
+        "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+            + "#ReferenceSchema").reasonCode());
+    assertEquals("ndr_conformance_target_unknown", service.selectNdrTarget(
+        "https://example.test/ndr/5.0/#ReferenceSchemaDocument").reasonCode());
+    assertEquals("ndr_conformance_target_unsupported", service.selectNdrTarget(
+        "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+            + "#MessageSchemaDocument").reasonCode());
+    assertNull(service.selectNdrTarget(
+        "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+            + "#MessageSchemaDocument").key());
+  }
+
+  /**
+   * Refuses to choose a rule set when two different supported NDR targets are supplied.
+   */
+  @org.junit.jupiter.api.Test
+  public void identifiesAmbiguousNdrTargets() {
+    NdrValidationService service = new NdrValidationService();
+    String reference = "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+        + "#ReferenceSchemaDocument";
+    String extension = "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+        + "#ExtensionSchemaDocument";
+
+    assertEquals("ndr_conformance_target_ambiguous",
+        service.selectNdrTarget(reference + " " + extension).reasonCode());
   }
 
   /**

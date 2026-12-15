@@ -7,7 +7,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.exception.ZipException;
 import net.lingala.zip4j.model.FileHeader;
@@ -141,6 +143,7 @@ public class ZipUtils {
 
     long compressedBytes = 0;
     long uncompressedBytes = 0;
+    Set<Path> entryPaths = new HashSet<>();
     for (FileHeader fileHeader : fileHeaders) {
       long compressedSize = fileHeader.getCompressedSize();
       long uncompressedSize = fileHeader.getUncompressedSize();
@@ -162,6 +165,9 @@ public class ZipUtils {
       Path entryPath = extractionRoot.resolve(entryName.replace('\\', '/')).normalize();
       if (!entryPath.startsWith(extractionRoot)) {
         throw new ZipException("ZIP archive contains an unsafe entry path: " + entryName);
+      }
+      if (!entryPaths.add(entryPath)) {
+        throw new ZipException("ZIP archive contains duplicate entry path: " + entryName);
       }
     }
   }

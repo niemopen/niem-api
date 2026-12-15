@@ -87,6 +87,37 @@ public class ZipUtilsTest {
     assertFalse(Files.exists(tempDir.resolve("outside.txt")));
   }
 
+  /**
+   * Rejects Windows-style traversal before extraction normalizes it into a safe-looking path.
+   */
+  @Test
+  public void rejectsBackslashTraversalBeforeExtraction() throws Exception {
+    Path zipPath = tempDir.resolve("backslash-unsafe.zip");
+    writeZip(zipPath, "..\\outside.txt", "unsafe");
+    Path outputDir = tempDir.resolve("output");
+
+    assertThrows(ZipException.class, () -> ZipUtils.unzip(zipPath, outputDir));
+    assertFalse(Files.exists(tempDir.resolve("outside.txt")));
+  }
+
+  /**
+   * Rejects duplicate normalized entry names rather than allowing archive-order overwrites.
+   */
+  @Test
+  public void rejectsDuplicateArchiveEntries() throws Exception {
+    Path zipPath = tempDir.resolve("duplicate.zip");
+    try (ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(zipPath))) {
+      output.putNextEntry(new ZipEntry("schema.xsd"));
+      output.write("first".getBytes(StandardCharsets.UTF_8));
+      output.closeEntry();
+      output.putNextEntry(new ZipEntry("./schema.xsd"));
+      output.write("second".getBytes(StandardCharsets.UTF_8));
+      output.closeEntry();
+    }
+
+    assertThrows(ZipException.class, () -> ZipUtils.unzip(zipPath, tempDir.resolve("output")));
+  }
+
   @Test
   public void rejectsEntryThatExceedsUncompressedLimit() {
     FileHeader fileHeader = new FileHeader();

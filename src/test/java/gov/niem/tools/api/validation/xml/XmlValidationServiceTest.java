@@ -16,6 +16,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
@@ -441,6 +442,125 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Reports a missing linked catalog in an extracted archive.
+   */
+  @Test
+  public void reportsMissingNextCatalog() throws Exception {
+    Path archivePath = Files.createTempDirectory("catalog-archive-");
+    try {
+      Path catalogPath = archivePath.resolve("xml-catalog.xml");
+      Files.writeString(catalogPath, nextCatalog("missing.xml"));
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          xmlValidationService.validateXmlCatalogArchive(catalogPath.toFile(), archivePath);
+
+      gov.niem.tools.api.validation.Test nextCatalogTest = tests.stream()
+          .filter(test -> "xml_catalog_next_catalog_resolution".equals(test.id))
+          .findFirst().orElseThrow();
+      assertEquals("xml_catalog_missing_catalog", nextCatalogTest.results.get(0).reasonCode);
+      assertEquals(TestResult.Status.error, nextCatalogTest.results.get(0).status);
+    }
+    finally {
+      deleteTree(archivePath);
+    }
+  }
+
+  /**
+   * Detects cycles in archive-local nextCatalog links.
+   */
+  @Test
+  public void detectsNextCatalogCycle() throws Exception {
+    Path archivePath = Files.createTempDirectory("catalog-archive-");
+    try {
+      Files.writeString(archivePath.resolve("xml-catalog.xml"), nextCatalog("linked.xml"));
+      Files.writeString(archivePath.resolve("linked.xml"), nextCatalog("xml-catalog.xml"));
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          xmlValidationService.validateXmlCatalogArchive(
+              archivePath.resolve("xml-catalog.xml").toFile(), archivePath);
+
+      gov.niem.tools.api.validation.Test nextCatalogTest = tests.stream()
+          .filter(test -> "xml_catalog_next_catalog_resolution".equals(test.id))
+          .findFirst().orElseThrow();
+      assertTrue(nextCatalogTest.results.stream()
+          .anyMatch(result -> "xml_catalog_cycle".equals(result.reasonCode)));
+    }
+    finally {
+      deleteTree(archivePath);
+    }
+  }
+
+  /**
+   * Rejects external catalog targets even when the catalog itself is inside the archive.
+   */
+  @Test
+  public void rejectsExternalXmlCatalogTarget() throws Exception {
+    Path archivePath = Files.createTempDirectory("catalog-archive-");
+    try {
+      Path catalogPath = archivePath.resolve("xml-catalog.xml");
+      Files.writeString(catalogPath, catalog("urn:external", "https://example.invalid/schema.xsd"));
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          xmlValidationService.validateXmlCatalogArchive(catalogPath.toFile(), archivePath);
+
+      gov.niem.tools.api.validation.Test targetTest = tests.stream()
+          .filter(test -> "xml_catalog_target_resolution".equals(test.id))
+          .findFirst().orElseThrow();
+      assertEquals("xml_catalog_archive_escape", targetTest.results.get(0).reasonCode);
+    }
+    finally {
+      deleteTree(archivePath);
+    }
+  }
+
+  /**
+   * Rejects catalog targets that point to non-schema files.
+   */
+  @Test
+  public void rejectsNonXsdXmlCatalogTarget() throws Exception {
+    Path archivePath = Files.createTempDirectory("catalog-archive-");
+    try {
+      Files.writeString(archivePath.resolve("readme.xml"), "<readme/>");
+      Path catalogPath = archivePath.resolve("xml-catalog.xml");
+      Files.writeString(catalogPath, catalog("urn:readme", "readme.xml"));
+
+      List<gov.niem.tools.api.validation.Test> tests =
+          xmlValidationService.validateXmlCatalogArchive(catalogPath.toFile(), archivePath);
+
+      gov.niem.tools.api.validation.Test namespaceTest = tests.stream()
+          .filter(test -> "xml_catalog_schema_namespace_matching".equals(test.id))
+          .findFirst().orElseThrow();
+      assertEquals("xml_catalog_invalid_target", namespaceTest.results.get(0).reasonCode);
+    }
+    finally {
+      deleteTree(archivePath);
+    }
+  }
+
+  /**
+   * Rejects unsafe ZIP entries through the public XML Catalog ZIP validation operation.
+   */
+  @Test
+  public void rejectsUnsafeXmlCatalogZipEntry() throws Exception {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (ZipOutputStream output = new ZipOutputStream(bytes)) {
+      output.putNextEntry(new ZipEntry("../outside.xsd"));
+      output.write("unsafe".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      output.closeEntry();
+      output.putNextEntry(new ZipEntry("xml-catalog.xml"));
+      output.write(catalog("urn:test", "outside.xsd")
+          .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      output.closeEntry();
+    }
+    MockMultipartFile upload = new MockMultipartFile("file", "catalog.zip", "application/zip",
+        bytes.toByteArray());
+
+    BadRequestException exception = assertThrows(BadRequestException.class,
+        () -> xmlValidationService.validateXmlCatalogZip(upload));
+    assertTrue(exception.getReason().contains("unsafe entry path"));
+  }
+
+  /**
    * Verifies that XML validation does not resolve an external document type declaration.
    */
   @Test
@@ -556,6 +676,14 @@ public class XmlValidationServiceTest {
   private String catalog(String name, String uri) {
     return "<catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\">"
         + "<uri name=\"" + name + "\" uri=\"" + uri + "\"/></catalog>";
+  }
+
+  /**
+   * Creates a minimal catalog containing one linked catalog.
+   */
+  private String nextCatalog(String path) {
+    return "<catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\">"
+        + "<nextCatalog catalog=\"" + path + "\"/></catalog>";
   }
 
   /**

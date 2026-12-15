@@ -625,6 +625,72 @@ public class XmlValidationServiceTest {
     }
   }
 
+  /**
+   * Permits relative schema imports that remain inside an extracted archive directory.
+   */
+  @Test
+  public void permitsSchemaImportsInsideArchiveRoot() throws Exception {
+    Path archivePath = Files.createTempDirectory("schema-archive-");
+    try {
+      Files.writeString(archivePath.resolve("common.xsd"),
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" "
+              + "targetNamespace=\"urn:common\"/> ");
+      Path schemaPath = archivePath.resolve("main.xsd");
+      Files.writeString(schemaPath,
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+              + "<xs:import namespace=\"urn:common\" schemaLocation=\"common.xsd\"/>"
+              + "</xs:schema>");
+
+      gov.niem.tools.api.validation.base.ValidationUtils.getSecureSchemaFactory(archivePath)
+          .newSchema(schemaPath.toFile());
+    }
+    finally {
+      Files.walk(archivePath).sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+        try {
+          Files.deleteIfExists(path);
+        }
+        catch (IOException exception) {
+          // Temporary test cleanup is best effort.
+        }
+      });
+    }
+  }
+
+  /**
+   * Rejects a relative schema import that escapes the extracted archive directory.
+   */
+  @Test
+  public void rejectsSchemaImportsOutsideArchiveRoot() throws Exception {
+    Path archivePath = Files.createTempDirectory("schema-archive-");
+    Path outsideSchema = Files.createTempFile(archivePath.getParent(), "outside-schema-", ".xsd");
+    try {
+      Files.writeString(outsideSchema,
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/> ");
+      Path schemaPath = archivePath.resolve("main.xsd");
+      Files.writeString(schemaPath,
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+              + "<xs:import schemaLocation=\"../" + outsideSchema.getFileName() + "\"/>"
+              + "</xs:schema>");
+
+      SAXException exception = assertThrows(SAXException.class,
+          () -> gov.niem.tools.api.validation.base.ValidationUtils
+              .getSecureSchemaFactory(archivePath).newSchema(schemaPath.toFile()));
+      assertTrue(exception.getMessage().contains("schema")
+          || exception.getMessage().contains("resource"));
+    }
+    finally {
+      Files.deleteIfExists(outsideSchema);
+      Files.walk(archivePath).sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+        try {
+          Files.deleteIfExists(path);
+        }
+        catch (IOException exception) {
+          // Temporary test cleanup is best effort.
+        }
+      });
+    }
+  }
+
   private gov.niem.tools.api.validation.Test[] testXmlValidation(File xmlFile, File xsdFile,
       int expectedXsdErrorCount, int expectedXmlErrorCount) throws SAXException, IOException {
 

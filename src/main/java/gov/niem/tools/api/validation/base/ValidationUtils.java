@@ -236,6 +236,21 @@ public class ValidationUtils {
    * @return securely configured schema factory
    */
   public static SchemaFactory getSecureSchemaFactory() {
+    return getSecureSchemaFactory(null);
+  }
+
+  /**
+   * Creates an XML Schema factory restricted to resources below an optional directory.
+   *
+   * <p>The directory restriction is used for uploaded archives. It prevents a relative schema
+   * import from escaping the extracted archive while preserving packaged {@code jar:file:}
+   * resources for the application-wide validator when no directory is supplied.
+   *
+   * @param allowedDirectory directory that imported file resources must remain below, or null to
+   *     allow local file and packaged jar resources
+   * @return securely configured schema factory
+   */
+  public static SchemaFactory getSecureSchemaFactory(Path allowedDirectory) {
     SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
     try {
       factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -255,7 +270,7 @@ public class ValidationUtils {
     catch (org.xml.sax.SAXNotRecognizedException | org.xml.sax.SAXNotSupportedException exception) {
       // The resolver below provides the equivalent local-resource boundary.
     }
-    factory.setResourceResolver(new LocalResourceResolver());
+    factory.setResourceResolver(new LocalResourceResolver(allowedDirectory));
     return factory;
   }
 
@@ -264,6 +279,18 @@ public class ValidationUtils {
    * uploaded temporary directory.
    */
   private static class LocalResourceResolver implements LSResourceResolver {
+
+    private final Path allowedDirectory;
+
+    /**
+     * Creates a resolver with an optional archive extraction boundary.
+     *
+     * @param allowedDirectory directory that resolved file resources must remain below
+     */
+    private LocalResourceResolver(Path allowedDirectory) {
+      this.allowedDirectory = allowedDirectory == null
+          ? null : allowedDirectory.toAbsolutePath().normalize();
+    }
 
     @Override
     public org.w3c.dom.ls.LSInput resolveResource(String type, String namespaceUri,
@@ -282,12 +309,47 @@ public class ValidationUtils {
             "Invalid external schema resource: " + systemId);
       }
 
-      if (resolvedSystemId == null || isLocalResource(resolvedSystemId)) {
+      if (resolvedSystemId == null || isAllowedResource(resolvedSystemId)) {
         return null;
       }
 
       throw new LSException(LSException.PARSE_ERR,
           "External schema resource blocked: " + resolvedSystemId);
+    }
+
+    /**
+     * Determines whether a resource URI uses an allowed local scheme.
+     */
+    private boolean isAllowedResource(String resource) {
+      if (!isLocalResource(resource)) {
+        return false;
+      }
+      if (allowedDirectory == null) {
+        return true;
+      }
+
+      try {
+        URI uri = URI.create(resource);
+        if (!"file".equalsIgnoreCase(uri.getScheme())) {
+          return false;
+        }
+        Path resolvedPath = Path.of(uri).toAbsolutePath().normalize();
+        if (!resolvedPath.startsWith(allowedDirectory)) {
+          return false;
+        }
+
+        // A symlink can otherwise make a normalized path appear contained while resolving outside
+        // the extracted archive.
+        if (Files.exists(resolvedPath)) {
+          Path realDirectory = allowedDirectory.toRealPath();
+          Path realPath = resolvedPath.toRealPath();
+          return realPath.startsWith(realDirectory);
+        }
+        return true;
+      }
+      catch (IOException | IllegalArgumentException exception) {
+        return false;
+      }
     }
 
     /**

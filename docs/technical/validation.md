@@ -19,11 +19,7 @@ The application also contains hidden or incomplete routes for JSON Schema, JSON 
 
 `NiemValidationService` selects bundled schemas for CMF and NIEM message catalogs and composes the multi-step message specification validation flow.
 
-XML parsing rejects DTD declarations, external entity expansion, and external DTD loading. XML
-Schema imports and includes are restricted to local `file:` resources and packaged `jar:file:`
-resources. Multipart validation accepts only the documented XSD and ZIP formats; ZIP inputs must
-contain at least one XSD schema. Temporary upload, extraction, stylesheet, and SVRL resources are
-removed on completion or failure.
+XML parsing rejects DTD declarations, external entity expansion, and external DTD loading. XML Schema imports and includes are restricted to local `file:` resources and packaged `jar:file:` resources. During ZIP validation, imported `file:` resources must also remain below the extracted archive root, including after symlink resolution. Multipart validation accepts only the documented XSD and ZIP formats; ZIP inputs must contain at least one XSD schema. Temporary upload, extraction, stylesheet, and SVRL resources are removed on completion or failure.
 
 All supported multipart validation routes reject missing or empty uploads with a client error. Malformed ZIP uploads are also reported as client errors rather than leaking archive-parser exceptions.
 

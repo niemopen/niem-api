@@ -45,9 +45,24 @@ public class XmlValidationService {
    * Validate the given XML schema files against the W3C XML Schema specification.
    */
   public Test validateXsd(File[] xsdFiles) throws SAXException, IOException {
+    return this.validateXsd(xsdFiles, null);
+  }
+
+  /**
+   * Validates XSD files with an optional extracted-archive resource boundary.
+   *
+   * @param xsdFiles schema files to validate
+   * @param allowedDirectory directory that imported schemas must remain below, or null for normal
+   *     local-resource validation
+   * @return schema validation results
+   * @throws SAXException when schema parsing or compilation fails
+   * @throws IOException when a schema cannot be read
+   */
+  private Test validateXsd(File[] xsdFiles, Path allowedDirectory)
+      throws SAXException, IOException {
 
     // Setup
-    SchemaFactory schemaFactory = this.getSchemaFactory(xsdFiles);
+    SchemaFactory schemaFactory = this.getSchemaFactory(xsdFiles, allowedDirectory);
 
     // Creating a schema validates the converted input files.
     Source[] sources = this.convertFilesToSource(xsdFiles);
@@ -131,7 +146,7 @@ public class XmlValidationService {
       }
 
       // Run XSD validation
-      return this.validateXsd(files);
+      return this.validateXsd(files, tempPath);
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);
@@ -192,7 +207,7 @@ public class XmlValidationService {
   public Test[] validateXml(File xmlFile, File[] xsdFiles) throws SAXException, IOException {
 
     // Setup.  Start with XSD validation test.
-    SchemaFactory schemaFactory = this.getSchemaFactory(xsdFiles);
+    SchemaFactory schemaFactory = this.getSchemaFactory(xsdFiles, null);
     Test xsdTest = this.getXsdTest(schemaFactory);
     Source[] xsdSources = this.convertFilesToSource(xsdFiles);
 
@@ -662,8 +677,9 @@ public class XmlValidationService {
    * Returns a SchemaFactory with a custom error handler that catches and logs
    * all exception if possible instead of exiting on the first encountered exception.
    */
-  private SchemaFactory getSchemaFactory(File[] xsdFiles) throws IOException, SAXException {
-    SchemaFactory schemaFactory = ValidationUtils.getSecureSchemaFactory();
+  private SchemaFactory getSchemaFactory(File[] xsdFiles, Path allowedDirectory)
+      throws IOException, SAXException {
+    SchemaFactory schemaFactory = ValidationUtils.getSecureSchemaFactory(allowedDirectory);
 
     XsdNodeMap xsdNodeMap = new XsdNodeMap();
 

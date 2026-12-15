@@ -114,4 +114,28 @@ public class XmlErrorHandlerTest {
       Files.deleteIfExists(xmlPath);
     }
   }
+
+  /**
+   * Normalizes SAX's unknown line and column sentinel values.
+   */
+  @org.junit.jupiter.api.Test
+  public void handlesUnknownSourcePosition() throws Exception {
+    Path xmlPath = Files.createTempFile("validation-error-handler-", ".xml");
+    try {
+      Files.writeString(xmlPath, "<root/>\n");
+      gov.niem.tools.api.validation.Test test =
+          new gov.niem.tools.api.validation.Test("validate-xml");
+      XmlErrorHandler handler = new XmlErrorHandler(new File[] {xmlPath.toFile()},
+          new XmlNodeMap(), test);
+
+      handler.error(new SAXParseException("unknown position", null, null, -1, -1));
+
+      gov.niem.tools.api.validation.TestResult result = test.results.get(0);
+      assertEquals("n/a", result.line);
+      assertEquals("n/a", result.column);
+    }
+    finally {
+      Files.deleteIfExists(xmlPath);
+    }
+  }
 }

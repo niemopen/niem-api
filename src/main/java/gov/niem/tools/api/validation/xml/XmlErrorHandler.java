@@ -144,13 +144,21 @@ public class XmlErrorHandler implements ErrorHandler {
     result.message = exception.getLocalizedMessage() == null
         ? "" : exception.getLocalizedMessage();
     result.comment = "";
-    result.setLine(exception.getLineNumber());
-    result.setColumn(exception.getColumnNumber());
-    result.testId = this.test.id;
-
-    if (result.column == null) {
-      result.column = "n/a";
+    int line = exception.getLineNumber();
+    int column = exception.getColumnNumber();
+    if (line < 0) {
+      result.setLine("n/a");
     }
+    else {
+      result.setLine(line);
+    }
+    if (column < 0) {
+      result.setColumn("n/a");
+    }
+    else {
+      result.setColumn(column);
+    }
+    result.testId = this.test.id;
 
     try {
       String systemId = exception.getSystemId();

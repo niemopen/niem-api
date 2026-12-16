@@ -362,6 +362,48 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Preserves missing archive catalog targets through the real XML Catalog ZIP endpoint.
+   */
+  @Test
+  public void returnsMissingArchiveCatalogTargetFromJsonEndpoint() throws Exception {
+    ValidationController controller = this.createXmlCatalogHttpController();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    MvcResult response = mockMvc.perform(multipart("/validation/xml-catalog")
+            .file(this.createXmlCatalogArchive("urn:missing", "missing.xsd", null)))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andReturn();
+
+    JsonNode report = new ObjectMapper().readTree(response.getResponse().getContentAsString());
+    JsonNode targetTest = this.findTest(report, "xml_catalog_target_resolution");
+    assertNotNull(targetTest);
+    assertEquals("xml_catalog_missing_target",
+        targetTest.get("results").get(0).get("reasonCode").asText());
+    assertEquals("error", targetTest.get("results").get(0).get("status").asText());
+    assertEquals(1, report.get("errors").asInt());
+  }
+
+  /**
+   * Preserves namespace mismatch diagnostics through the real XML Catalog ZIP CSV endpoint.
+   */
+  @Test
+  public void returnsArchiveCatalogNamespaceMismatchFromCsvEndpoint() throws Exception {
+    ValidationController controller = this.createXmlCatalogHttpController();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    String csv = mockMvc.perform(multipart("/validation/xml-catalog")
+            .file(this.createXmlCatalogArchive("urn:declared", "schema.xsd", "urn:actual"))
+            .param("mediaType", "csv"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.valueOf("text/csv")))
+        .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+    assertTrue(csv.contains("xml_catalog_namespace_mismatch"), csv);
+    assertTrue(csv.contains("error"), csv);
+  }
+
+  /**
    * Preserves archive catalog and NDR diagnostics through the JSON message-specification route.
    */
   @Test
@@ -536,6 +578,18 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Creates a standalone controller using the production XML Catalog ZIP validator.
+   *
+   * @return configured controller for archive catalog route tests
+   */
+  private ValidationController createXmlCatalogHttpController() {
+    ValidationController controller = new ValidationController();
+    controller.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService();
+    controller.validationService = new gov.niem.tools.api.validation.base.ValidationService();
+    return controller;
+  }
+
+  /**
    * Creates a controller whose real NIEM service extracts an archive while validators return
    * deterministic catalog and NDR diagnostics.
    *
@@ -629,6 +683,32 @@ public class ValidationControllerTest {
    */
   private MockMultipartFile createMessageSpecificationArchive() throws Exception {
     return this.createTargetArchive(null);
+  }
+
+  /**
+   * Creates a catalog ZIP with an optional target schema namespace.
+   *
+   * @param catalogName catalog namespace mapping
+   * @param catalogTarget catalog relative target path
+   * @param schemaNamespace optional schema namespace, or null to omit the schema
+   * @return multipart XML Catalog ZIP upload
+   * @throws Exception if the archive cannot be created
+   */
+  private MockMultipartFile createXmlCatalogArchive(String catalogName, String catalogTarget,
+      String schemaNamespace) throws Exception {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (ZipOutputStream archive = new ZipOutputStream(bytes)) {
+      this.addZipEntry(archive, "xml-catalog.xml", "<catalog xmlns=\""
+          + "urn:oasis:names:tc:entity:xmlns:xml:catalog\"><uri name=\""
+          + catalogName + "\" uri=\"" + catalogTarget + "\"/></catalog>");
+      if (schemaNamespace != null) {
+        this.addZipEntry(archive, catalogTarget, "<xs:schema xmlns:xs=\""
+            + "http://www.w3.org/2001/XMLSchema\" targetNamespace=\""
+            + schemaNamespace + "\"/>");
+      }
+    }
+    return new MockMultipartFile("file", "xml-catalog.zip", "application/zip",
+        bytes.toByteArray());
   }
 
   /**

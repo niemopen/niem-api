@@ -7,6 +7,13 @@ import gov.niem.tools.api.validation.TestResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,8 +21,12 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedList;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Verifies that validation reports are normalized consistently before serialization.
@@ -281,11 +292,87 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Preserves NDR diagnostic metadata through the JSON multipart endpoint.
+   */
+  @Test
+  public void returnsNdrDiagnosticStateFromJsonEndpoint() throws Exception {
+    gov.niem.tools.api.validation.niem.NiemValidationService niemService =
+        mock(gov.niem.tools.api.validation.niem.NiemValidationService.class);
+    when(niemService.validateXsdWithNdr(any(MultipartFile.class)))
+        .thenReturn(new LinkedList<>(java.util.List.of(this.createInsufficientInformationTest())));
+
+    ValidationController controller = this.createHttpController(niemService,
+        new gov.niem.tools.api.validation.base.ValidationService());
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    MockMultipartFile schema = new MockMultipartFile("file", "schema.xsd",
+        MediaType.APPLICATION_XML_VALUE, "<xs:schema/>".getBytes(StandardCharsets.UTF_8));
+
+    mockMvc.perform(multipart("/validation/schemas/ndr").file(schema))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.tests[0].evaluationState").value("insufficient_info"))
+        .andExpect(jsonPath("$.tests[0].reasonCode")
+            .value("ndr_conformance_target_missing"))
+        .andExpect(jsonPath("$.tests[0].status").value("unset"))
+        .andExpect(jsonPath("$.tests[0].ran").value(false))
+        .andExpect(jsonPath("$.tests[0].results[0].evaluationState")
+            .value("insufficient_info"))
+        .andExpect(jsonPath("$.tests[0].results[0].status").value("unset"))
+        .andExpect(jsonPath("$.errors").value(0))
+        .andExpect(jsonPath("$.warnings").value(0))
+        .andExpect(jsonPath("$.info").value(0))
+        .andExpect(jsonPath("$.passed").value(0));
+  }
+
+  /**
+   * Preserves NDR diagnostic metadata through the CSV multipart endpoint.
+   */
+  @Test
+  public void returnsNdrDiagnosticStateFromCsvEndpoint() throws Exception {
+    gov.niem.tools.api.validation.niem.NiemValidationService niemService =
+        mock(gov.niem.tools.api.validation.niem.NiemValidationService.class);
+    when(niemService.validateXsdWithNdr(any(MultipartFile.class)))
+        .thenReturn(new LinkedList<>(java.util.List.of(this.createInsufficientInformationTest())));
+
+    ValidationController controller = this.createHttpController(niemService,
+        new gov.niem.tools.api.validation.base.ValidationService());
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    MockMultipartFile schema = new MockMultipartFile("file", "schema.xsd",
+        MediaType.APPLICATION_XML_VALUE, "<xs:schema/>".getBytes(StandardCharsets.UTF_8));
+
+    String csv = mockMvc.perform(multipart("/validation/schemas/ndr")
+            .file(schema)
+            .param("mediaType", "csv"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.valueOf("text/csv")))
+        .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+    assertTrue(csv.contains("evaluationState"), csv);
+    assertTrue(csv.contains("reasonCode"), csv);
+    assertTrue(csv.contains("insufficient_info"), csv);
+    assertTrue(csv.contains("ndr_conformance_target_missing"), csv);
+    assertTrue(csv.contains("unset"), csv);
+  }
+
+  /**
    * Creates a report representing a schema whose NDR target cannot be evaluated.
    *
    * @return report with synchronized test and result diagnostics
    */
   private TestReport createInsufficientInformationReport() {
+    gov.niem.tools.api.validation.Test test = this.createInsufficientInformationTest();
+
+    TestReport report = new TestReport();
+    report.tests.add(test);
+    return report;
+  }
+
+  /**
+   * Creates a test representing a schema whose NDR target cannot be evaluated.
+   *
+   * @return test with synchronized diagnostic metadata
+   */
+  private gov.niem.tools.api.validation.Test createInsufficientInformationTest() {
     gov.niem.tools.api.validation.Test test = new gov.niem.tools.api.validation.Test(
         "validate-ndr");
     TestResult result = new TestResult(test.id);
@@ -293,9 +380,24 @@ public class ValidationControllerTest {
     result.message = "NDR conformance target is missing";
     test.results.add(result);
     test.markInsufficientInformation("ndr_conformance_target_missing");
+    return test;
+  }
 
-    TestReport report = new TestReport();
-    report.tests.add(test);
-    return report;
+  /**
+   * Creates a standalone controller with the endpoint dependencies used by these tests.
+   *
+   * @param niemService mocked NIEM validation service
+   * @param validationService report-format service
+   * @return configured validation controller
+   */
+  private ValidationController createHttpController(
+      gov.niem.tools.api.validation.niem.NiemValidationService niemService,
+      gov.niem.tools.api.validation.base.ValidationService validationService) {
+    ValidationController controller = new ValidationController();
+    controller.niemValidationService = niemService;
+    controller.validationService = validationService;
+    controller.xmlValidationService = mock(
+        gov.niem.tools.api.validation.xml.XmlValidationService.class);
+    return controller;
   }
 }

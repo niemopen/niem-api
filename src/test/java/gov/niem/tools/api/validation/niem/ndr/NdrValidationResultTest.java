@@ -169,6 +169,21 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Keeps the supported NDR selection when an unrelated specification target is also supplied.
+   */
+  @org.junit.jupiter.api.Test
+  public void permitsSupportedNdrTargetWithUnrelatedTarget() {
+    NdrValidationService service = new NdrValidationService();
+    String reference = "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+        + "#ReferenceSchemaDocument";
+
+    assertEquals("5.0-ref", service.selectNdrTarget(reference
+        + " https://example.test/specification/other#SchemaDocument").key());
+    assertNull(service.selectNdrTarget(reference
+        + " https://example.test/specification/other#SchemaDocument").reasonCode());
+  }
+
+  /**
    * Does not select a supported rule set when a malformed NDR target is also supplied.
    */
   @org.junit.jupiter.api.Test

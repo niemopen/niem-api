@@ -29,7 +29,7 @@ The same protected SAX source is used for XML instance and catalog validation, s
 
 ## NDR Validation
 
-`NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and the official NDR 6.0 REF/EXT/SUB targets.
+`NdrValidationService` precompiles bundled Saxon XSL validators for NDR 3.0, 4.0, 5.0, and the official NDR 6.0 REF/EXT/SUB targets. Schema metadata lookup is namespace-aware: unqualified XML Schema attributes and NIEM 3-5 or NIEM 6 conformance-target attributes are read by their namespace contract rather than by local name alone.
 
 NDR results are parsed from SVRL into `Test` and `TestResult` objects, with XPath-derived entity locations where possible. SVRL location expressions preserve namespace URI predicates, decode XML attribute entities, and normalize XPath 2.0 wildcard name tests for the JAXP XPath evaluator without treating URI punctuation as a pattern. Compiled stylesheets are shared as immutable Saxon executables, while each request creates its own transformer. Validation results default to JSON and can be returned as CSV after common duplicate-test and duplicate-result normalization.
 

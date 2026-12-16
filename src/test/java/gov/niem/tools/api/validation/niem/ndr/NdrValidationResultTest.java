@@ -112,6 +112,29 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Reads only contractually valid schema attribute namespaces during NDR target selection.
+   */
+  @org.junit.jupiter.api.Test
+  public void readsSchemaAttributesByNamespace() throws Exception {
+    Path schema = tempDir.resolve("namespaced-attributes.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " xmlns:ct=\"https://docs.oasis-open.org/niemopen/ns/specification/"
+        + "conformanceTargets/6.0/\" xmlns:other=\"urn:other\""
+        + " targetNamespace=\"urn:correct\" other:targetNamespace=\"urn:wrong\""
+        + " ct:conformanceTargets=\"https://docs.oasis-open.org/niemopen/ns/specification/"
+        + "NDR/6.0/#ReferenceSchemaDocument\"/>");
+
+    Document document = ValidationUtils.getDocument(schema.toFile());
+    XPath xpath = ValidationUtils.getXpath();
+
+    assertEquals("urn:correct", ValidationUtils.getXsdRootAttributeValue(document, xpath,
+        "targetNamespace"));
+    assertEquals("https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+        + "#ReferenceSchemaDocument", ValidationUtils.getXsdRootAttributeValue(document, xpath,
+        "conformanceTargets"));
+  }
+
+  /**
    * Selects the bundled stylesheet for each supported NDR target family.
    */
   @org.junit.jupiter.api.Test

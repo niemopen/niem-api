@@ -32,6 +32,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.util.xml.SimpleNamespaceContext;
 import org.springframework.web.multipart.MultipartFile;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.w3c.dom.ls.LSException;
@@ -44,6 +45,17 @@ import org.xml.sax.XMLReader;
  * Utility functions supporting validation.
  */
 public class ValidationUtils {
+
+  /** XML Schema namespace URI. */
+  public static final String XML_SCHEMA_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
+
+  /** NIEM 3-5 conformance-target attribute namespace URI. */
+  public static final String NIEM_CONFORMANCE_TARGETS_NAMESPACE_3 =
+      "http://release.niem.gov/niem/conformanceTargets/3.0/";
+
+  /** NIEM 6 conformance-target attribute namespace URI. */
+  public static final String NIEM_CONFORMANCE_TARGETS_NAMESPACE_6 =
+      "https://docs.oasis-open.org/niemopen/ns/specification/conformanceTargets/6.0/";
 
   public static final String TEMP_DIR_BASE = "niem-api-tmp-";
   public static final String TEMP_DIR_PREFIX = "validation-zips";
@@ -381,8 +393,8 @@ public class ValidationUtils {
   public static XPath getXpath() throws ParserConfigurationException, SAXException, IOException {
 
     SimpleNamespaceContext namespaceContext = new SimpleNamespaceContext();
-    namespaceContext.bindNamespaceUri("xs", "http://www.w3.org/2001/XMLSchema");
-    namespaceContext.bindNamespaceUri("ct", "http://release.niem.gov/niem/conformanceTargets/3.0/");
+    namespaceContext.bindNamespaceUri("xs", XML_SCHEMA_NAMESPACE);
+    namespaceContext.bindNamespaceUri("ct", NIEM_CONFORMANCE_TARGETS_NAMESPACE_3);
 
     XPath xpath = XPathFactory.newInstance().newXPath();
     xpath.setNamespaceContext(namespaceContext);
@@ -392,15 +404,49 @@ public class ValidationUtils {
   }
 
   /**
-   * Gets the values of the given schema-level attribute.
+   * Gets a schema-level attribute using its XML namespace contract.
+   *
+   * <p>{@code targetNamespace} is an unqualified XML Schema attribute. The NIEM
+   * {@code conformanceTargets} attribute is normally qualified by the NIEM 3-5 or NIEM 6
+   * conformance-target namespace. An unqualified form is retained as a compatibility fallback
+   * for older submitted schemas, but an attribute from an unrelated namespace is ignored.
+   *
+   * @param document parsed XML Schema document
+   * @param xpath retained for source compatibility with existing callers
+   * @param attributeName schema-level attribute local name
+   * @return attribute value, or null when the contractually valid attribute is absent
+   * @throws XPathExpressionException retained for source compatibility with existing callers
    */
   public static String getXsdRootAttributeValue(Document document, XPath xpath,
       String attributeName) throws XPathExpressionException {
-    // TODO: Fix namespace-aware xpath
-    // String expression = "//xs:schema/@ct:conformanceTargets";
-    String expression = String.format("//*[local-name()='schema']/@*[local-name()='%s']",
-        attributeName);
-    return ValidationUtils.getXpathResultText(document, xpath, expression);
+    Element root = document == null ? null : document.getDocumentElement();
+    if (root == null || !XML_SCHEMA_NAMESPACE.equals(root.getNamespaceURI())
+        || !"schema".equals(root.getLocalName())) {
+      return null;
+    }
+
+    if ("targetNamespace".equals(attributeName)) {
+      return thisAttributeValue(root, null, attributeName);
+    }
+    if ("conformanceTargets".equals(attributeName)) {
+      String value = thisAttributeValue(root, NIEM_CONFORMANCE_TARGETS_NAMESPACE_3,
+          attributeName);
+      if (value == null) {
+        value = thisAttributeValue(root, NIEM_CONFORMANCE_TARGETS_NAMESPACE_6, attributeName);
+      }
+      return value == null ? thisAttributeValue(root, null, attributeName) : value;
+    }
+    return thisAttributeValue(root, null, attributeName);
+  }
+
+  /**
+   * Reads an attribute only when its namespace and local name match.
+   */
+  private static String thisAttributeValue(Element element, String namespace, String localName) {
+    if (!element.hasAttributeNS(namespace, localName)) {
+      return null;
+    }
+    return element.getAttributeNS(namespace, localName);
   }
 
   /**

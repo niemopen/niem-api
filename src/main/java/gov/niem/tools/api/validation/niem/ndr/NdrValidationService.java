@@ -346,6 +346,10 @@ public class NdrValidationService {
       effectiveCatalog = this.xmlCatalogService.generateTemporary(xsdFiles);
       generatedCatalog = true;
     }
+    else {
+      effectiveCatalog = this.xmlCatalogService.generateEffective(effectiveCatalog, xsdFiles);
+      generatedCatalog = true;
+    }
 
     try {
       return this.evaluateNdrFiles(xsdFiles, skipNiem, xpath, effectiveCatalog, tests);

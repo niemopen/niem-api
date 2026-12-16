@@ -8,14 +8,17 @@ import gov.niem.tools.api.validation.base.ValidationUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerException;
@@ -26,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 /**
  * Creates archive-local OASIS XML catalogs from XSD ZIP uploads.
@@ -113,6 +117,59 @@ public class XmlCatalogService {
   }
 
   /**
+   * Creates a temporary effective catalog that preserves supplied mappings and adds generated
+   * mappings only for archive-local namespaces not already covered by the supplied catalog.
+   *
+   * <p>The supplied catalog remains authoritative. Explicit mappings, including mappings that
+   * later fail archive validation, are not replaced by generated fallbacks. Reachable local
+   * {@code nextCatalog} files are inspected only below the common root of the supplied catalog and
+   * schema files.
+   *
+   * @param suppliedCatalog user-supplied catalog
+   * @param schemaFiles schemas available in the extracted archive
+   * @return temporary effective catalog; the caller owns cleanup
+   * @throws Exception when the catalog or schema mappings cannot be inspected
+   */
+  public File generateEffective(File suppliedCatalog, List<File> schemaFiles) throws Exception {
+    if (suppliedCatalog == null || !suppliedCatalog.isFile()) {
+      throw new BadRequestException("A supplied XML Catalog file is required.");
+    }
+    if (schemaFiles == null || schemaFiles.isEmpty()) {
+      throw new BadRequestException("At least one XSD schema is required.");
+    }
+
+    List<Path> schemaPaths = schemaFiles.stream()
+        .filter(file -> file != null && file.isFile())
+        .map(file -> file.toPath().toAbsolutePath().normalize())
+        .sorted(Comparator.comparing(Path::toString))
+        .toList();
+    if (schemaPaths.isEmpty()) {
+      throw new BadRequestException("At least one XSD schema is required.");
+    }
+
+    Path catalogPath = suppliedCatalog.toPath().toAbsolutePath().normalize();
+    List<Path> commonPaths = new ArrayList<>();
+    commonPaths.add(catalogPath);
+    commonPaths.addAll(schemaPaths);
+    Path archiveRoot = this.findCommonParent(commonPaths);
+    Document document = ValidationUtils.getSecureCatalogDocument(catalogPath.toFile());
+    Set<String> suppliedNames = new HashSet<>();
+    this.collectCatalogNames(catalogPath, archiveRoot, new HashSet<>(), suppliedNames);
+
+    List<Path> fallbackSchemas = schemaPaths.stream()
+        .filter(path -> this.schemaNamespace(path) != null
+            && !suppliedNames.contains(this.schemaNamespace(path)))
+        .toList();
+    Map<String, String> fallbackMappings = this.getSchemaMappings(archiveRoot, fallbackSchemas);
+    this.appendMappings(document, fallbackMappings, catalogPath.getParent(), archiveRoot);
+
+    Path parent = catalogPath.getParent();
+    File effectiveCatalog = Files.createTempFile(parent, ".validation-effective-", ".xml").toFile();
+    Files.write(effectiveCatalog.toPath(), this.serializeDocument(document));
+    return effectiveCatalog;
+  }
+
+  /**
    * Generates the serialized catalog representation shared by all output adapters.
    *
    * @param archivePath root used for archive-relative mapping paths
@@ -163,6 +220,82 @@ public class XmlCatalogService {
       }
     }
     return mappings;
+  }
+
+  /**
+   * Reads a schema target namespace without treating a malformed schema as a catalog mapping.
+   */
+  private String schemaNamespace(Path schemaPath) {
+    try {
+      Document document = ValidationUtils.getDocument(schemaPath.toFile());
+      String targetNamespace = document.getDocumentElement().getAttribute("targetNamespace");
+      return targetNamespace == null || targetNamespace.isBlank() ? null : targetNamespace;
+    }
+    catch (Exception exception) {
+      return null;
+    }
+  }
+
+  /**
+   * Collects names from a catalog and its safe, reachable local nextCatalog files.
+   */
+  private void collectCatalogNames(Path catalogPath, Path archiveRoot, Set<Path> visited,
+      Set<String> names) throws Exception {
+    Path normalizedCatalog = catalogPath.toAbsolutePath().normalize();
+    if (!visited.add(normalizedCatalog)) {
+      return;
+    }
+    Document document = ValidationUtils.getSecureCatalogDocument(normalizedCatalog.toFile());
+    NodeList uriNodes = document.getElementsByTagNameNS(CATALOG_NAMESPACE, "uri");
+    for (int index = 0; index < uriNodes.getLength(); index++) {
+      Element uri = (Element) uriNodes.item(index);
+      String name = uri.getAttribute("name");
+      if (!name.isBlank()) {
+        names.add(name);
+      }
+    }
+    NodeList nextNodes = document.getElementsByTagNameNS(CATALOG_NAMESPACE, "nextCatalog");
+    for (int index = 0; index < nextNodes.getLength(); index++) {
+      Element nextCatalog = (Element) nextNodes.item(index);
+      Path target = this.resolveLocalCatalogTarget(normalizedCatalog,
+          nextCatalog.getAttribute("catalog"), archiveRoot);
+      if (target != null && Files.isRegularFile(target)) {
+        this.collectCatalogNames(target, archiveRoot, visited, names);
+      }
+    }
+  }
+
+  /**
+   * Resolves a relative nextCatalog path while keeping fallback discovery inside the shared root.
+   */
+  private Path resolveLocalCatalogTarget(Path catalogPath, String value, Path archiveRoot) {
+    try {
+      URI uri = URI.create(value);
+      if (uri.isAbsolute() || value.startsWith("/")) {
+        return null;
+      }
+      Path target = catalogPath.getParent().resolve(value.replace('\\', '/')).normalize();
+      return target.startsWith(archiveRoot.toAbsolutePath().normalize()) ? target : null;
+    }
+    catch (IllegalArgumentException exception) {
+      return null;
+    }
+  }
+
+  /**
+   * Appends generated URI mappings after the supplied catalog content.
+   */
+  private void appendMappings(Document document, Map<String, String> mappings,
+      Path catalogParent, Path archiveRoot) {
+    Element catalog = document.getDocumentElement();
+    for (Map.Entry<String, String> mapping : mappings.entrySet()) {
+      Path schemaPath = archiveRoot.resolve(mapping.getValue());
+      Path relative = catalogParent.relativize(schemaPath);
+      Element uri = document.createElementNS(CATALOG_NAMESPACE, "uri");
+      uri.setAttribute("name", mapping.getKey());
+      uri.setAttribute("uri", this.toArchivePath(relative));
+      catalog.appendChild(uri);
+    }
   }
 
   /**
@@ -242,6 +375,18 @@ public class XmlCatalogService {
         catalog.appendChild(uri);
       }
 
+      return this.serializeDocument(document);
+    }
+    catch (javax.xml.parsers.ParserConfigurationException exception) {
+      throw new IOException("Unable to create XML catalog document", exception);
+    }
+  }
+
+  /**
+   * Serializes a catalog DOM document with secure transformer settings.
+   */
+  private byte[] serializeDocument(Document document) throws IOException {
+    try {
       TransformerFactory factory = TransformerFactory.newInstance();
       factory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);
       Transformer transformer = factory.newTransformer();
@@ -251,8 +396,8 @@ public class XmlCatalogService {
       transformer.transform(new DOMSource(document), new StreamResult(output));
       return output.toByteArray();
     }
-    catch (javax.xml.parsers.ParserConfigurationException exception) {
-      throw new IOException("Unable to create XML catalog document", exception);
+    catch (TransformerException exception) {
+      throw new IOException("Unable to serialize XML catalog document", exception);
     }
   }
 

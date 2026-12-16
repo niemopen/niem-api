@@ -5,6 +5,7 @@ import gov.niem.tools.api.validation.TestReport;
 import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,14 +18,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -355,6 +362,54 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Preserves archive catalog and NDR diagnostics through the JSON message-specification route.
+   */
+  @Test
+  public void returnsArchiveDiagnosticsFromMessageSpecificationJsonEndpoint() throws Exception {
+    ValidationController controller = this.createArchiveHttpController();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    MvcResult response = mockMvc.perform(multipart("/validation/message-specification")
+            .file(this.createMessageSpecificationArchive()))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andReturn();
+
+    JsonNode report = new ObjectMapper().readTree(response.getResponse().getContentAsString());
+    JsonNode catalogTest = this.findTest(report, "xml_catalog_target_resolution");
+    JsonNode ndrTest = this.findTest(report, "validate-ndr");
+    assertNotNull(catalogTest);
+    assertEquals("xml_catalog_archive_escape",
+        catalogTest.get("results").get(0).get("reasonCode").asText());
+    assertNotNull(ndrTest);
+    assertEquals("insufficient_info", ndrTest.get("evaluationState").asText());
+    assertEquals("ndr_conformance_target_missing", ndrTest.get("reasonCode").asText());
+    assertEquals("unset", ndrTest.get("status").asText());
+    assertEquals(1, report.get("errors").asInt());
+  }
+
+  /**
+   * Preserves archive catalog and NDR diagnostics through the CSV message-specification route.
+   */
+  @Test
+  public void returnsArchiveDiagnosticsFromMessageSpecificationCsvEndpoint() throws Exception {
+    ValidationController controller = this.createArchiveHttpController();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    String csv = mockMvc.perform(multipart("/validation/message-specification")
+            .file(this.createMessageSpecificationArchive())
+            .param("mediaType", "csv"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.valueOf("text/csv")))
+        .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+    assertTrue(csv.contains("xml_catalog_archive_escape"), csv);
+    assertTrue(csv.contains("ndr_conformance_target_missing"), csv);
+    assertTrue(csv.contains("insufficient_info"), csv);
+    assertTrue(csv.contains("unset"), csv);
+  }
+
+  /**
    * Creates a report representing a schema whose NDR target cannot be evaluated.
    *
    * @return report with synchronized test and result diagnostics
@@ -399,5 +454,128 @@ public class ValidationControllerTest {
     controller.xmlValidationService = mock(
         gov.niem.tools.api.validation.xml.XmlValidationService.class);
     return controller;
+  }
+
+  /**
+   * Creates a controller whose real NIEM service extracts an archive while validators return
+   * deterministic catalog and NDR diagnostics.
+   *
+   * @return configured controller for archive-backed endpoint tests
+   */
+  private ValidationController createArchiveHttpController() throws Exception {
+    gov.niem.tools.api.validation.xml.XmlValidationService xmlService =
+        mock(gov.niem.tools.api.validation.xml.XmlValidationService.class);
+    when(xmlService.validateXmlOnly(any(java.io.File.class),
+        any(javax.xml.transform.Source[].class), any(String.class), any(String.class)))
+        .thenReturn(this.createEvaluatedTest("validate-message-catalog",
+            TestResult.Status.passed));
+    when(xmlService.validateXsd(any(java.io.File[].class))).thenReturn(
+        this.createEvaluatedTest("xsd-validation", TestResult.Status.passed));
+    when(xmlService.validateXmlCatalogArchive(any(java.io.File.class),
+        any(java.nio.file.Path.class)))
+        .thenReturn(this.createArchiveCatalogTests());
+
+    gov.niem.tools.api.validation.niem.ndr.NdrValidationService ndrService =
+        mock(gov.niem.tools.api.validation.niem.ndr.NdrValidationService.class);
+    when(ndrService.validateXsdWithNdr(any(List.class), any(Boolean.class),
+        any(java.io.File.class))).thenReturn(new LinkedList<>(
+            List.of(this.createInsufficientInformationTest())));
+
+    gov.niem.tools.api.validation.niem.NiemValidationService niemService =
+        new gov.niem.tools.api.validation.niem.NiemValidationService();
+    ReflectionTestUtils.setField(niemService, "xmlValidationService", xmlService);
+    ReflectionTestUtils.setField(niemService, "ndrValidationService", ndrService);
+
+    ValidationController controller = new ValidationController();
+    controller.niemValidationService = niemService;
+    controller.validationService = new gov.niem.tools.api.validation.base.ValidationService();
+    controller.xmlValidationService = xmlService;
+    return controller;
+  }
+
+  /**
+   * Creates a small archive with the recognized message catalog, XML Catalog, and XSD inputs.
+   *
+   * @return multipart archive upload
+   * @throws Exception if the archive cannot be created
+   */
+  private MockMultipartFile createMessageSpecificationArchive() throws Exception {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (ZipOutputStream archive = new ZipOutputStream(bytes)) {
+      this.addZipEntry(archive, "iepd-catalog.xml", "<catalog/>");
+      this.addZipEntry(archive, "xml-catalog.xml", "<catalog/>");
+      this.addZipEntry(archive, "schema.xsd", "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>");
+    }
+    return new MockMultipartFile("file", "message-specification.zip", "application/zip",
+        bytes.toByteArray());
+  }
+
+  /**
+   * Adds a UTF-8 text entry to a test ZIP archive.
+   *
+   * @param archive destination ZIP stream
+   * @param name entry path
+   * @param content entry content
+   * @throws Exception if the entry cannot be written
+   */
+  private void addZipEntry(ZipOutputStream archive, String name, String content) throws Exception {
+    archive.putNextEntry(new ZipEntry(name));
+    archive.write(content.getBytes(StandardCharsets.UTF_8));
+    archive.closeEntry();
+  }
+
+  /**
+   * Creates the archive catalog diagnostic returned by the mocked archive validator.
+   *
+   * @return archive catalog test list
+   */
+  private List<gov.niem.tools.api.validation.Test> createArchiveCatalogTests() {
+    gov.niem.tools.api.validation.Test test = new gov.niem.tools.api.validation.Test(
+        "xml_catalog_target_resolution");
+    test.status = TestResult.Status.error;
+    test.evaluationState = gov.niem.tools.api.validation.Test.EvaluationState.evaluated;
+    TestResult result = new TestResult(test.id);
+    result.status = TestResult.Status.error;
+    result.evaluationState = gov.niem.tools.api.validation.Test.EvaluationState.evaluated;
+    result.reasonCode = "xml_catalog_archive_escape";
+    result.message = "XML Catalog target escapes the archive.";
+    test.results.add(result);
+    return new LinkedList<>(List.of(test));
+  }
+
+  /**
+   * Creates a completed test with one result for mocked archive dependencies.
+   *
+   * @param id test identifier
+   * @param status result status
+   * @return evaluated test
+   */
+  private gov.niem.tools.api.validation.Test createEvaluatedTest(String id,
+      TestResult.Status status) {
+    gov.niem.tools.api.validation.Test test = new gov.niem.tools.api.validation.Test(id);
+    test.status = status;
+    test.ran = true;
+    test.evaluationState = gov.niem.tools.api.validation.Test.EvaluationState.evaluated;
+    TestResult result = new TestResult(id);
+    result.status = status;
+    result.evaluationState = test.evaluationState;
+    test.results.add(result);
+    return test;
+  }
+
+  /**
+   * Finds a report test by identifier.
+   *
+   * @param report serialized validation report
+   * @param id test identifier
+   * @return matching test, or null when absent
+   */
+  private JsonNode findTest(JsonNode report, String id) {
+    for (JsonNode test : report.get("tests")) {
+      if (id.equals(test.get("id").asText())) {
+        return test;
+      }
+    }
+    return null;
   }
 }

@@ -6,10 +6,16 @@ import gov.niem.tools.api.validation.TestResult;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedList;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockMultipartFile;
 
 /**
  * Verifies that validation reports are normalized consistently before serialization.
@@ -220,5 +226,76 @@ public class ValidationControllerTest {
     Object result = handleResults.invoke(controller, report, null, null);
 
     assertSame(report, result);
+  }
+
+  /**
+   * Preserves insufficient-information metadata in the JSON validation contract.
+   */
+  @Test
+  public void serializesNdrDiagnosticStateAsJson() throws Exception {
+    TestReport report = this.createInsufficientInformationReport();
+
+    ValidationController.normalizeResults(report);
+    report.setDefaultComment();
+    JsonNode json = new ObjectMapper().readTree(new ObjectMapper().writeValueAsString(report));
+    JsonNode test = json.get("tests").get(0);
+
+    assertEquals("insufficient_info", test.get("evaluationState").asText());
+    assertEquals("ndr_conformance_target_missing", test.get("reasonCode").asText());
+    assertEquals("unset", test.get("status").asText());
+    assertTrue(!test.get("ran").asBoolean());
+    JsonNode result = test.get("results").get(0);
+    assertEquals("insufficient_info", result.get("evaluationState").asText());
+    assertEquals("ndr_conformance_target_missing", result.get("reasonCode").asText());
+    assertEquals("unset", result.get("status").asText());
+    assertEquals(0, json.get("errors").asInt());
+    assertEquals(0, json.get("warnings").asInt());
+    assertEquals(0, json.get("info").asInt());
+    assertEquals(0, json.get("passed").asInt());
+  }
+
+  /**
+   * Preserves insufficient-information metadata in the CSV validation contract.
+   */
+  @Test
+  public void serializesNdrDiagnosticStateAsCsv() throws Exception {
+    TestReport report = this.createInsufficientInformationReport();
+    ValidationController.normalizeResults(report);
+    report.setDefaultComment();
+
+    gov.niem.tools.api.validation.base.ValidationService service =
+        new gov.niem.tools.api.validation.base.ValidationService();
+    ResponseEntity<byte[]> response = service.returnResultsAsCsv(report,
+        new MockMultipartFile("file", "schema.xsd", "application/xml", new byte[0]));
+    String csv = new String(response.getBody(), StandardCharsets.UTF_8);
+
+    assertTrue(csv.contains("evaluationState"));
+    assertTrue(csv.contains("reasonCode"));
+    assertTrue(csv.contains("unset"), csv);
+    assertTrue(csv.contains("insufficient_info"), csv);
+    assertTrue(csv.contains("ndr_conformance_target_missing"), csv);
+    assertEquals(0, report.getErrors());
+    assertEquals(0, report.getWarnings());
+    assertEquals(0, report.getInfo());
+    assertEquals(0, report.getPassed());
+  }
+
+  /**
+   * Creates a report representing a schema whose NDR target cannot be evaluated.
+   *
+   * @return report with synchronized test and result diagnostics
+   */
+  private TestReport createInsufficientInformationReport() {
+    gov.niem.tools.api.validation.Test test = new gov.niem.tools.api.validation.Test(
+        "validate-ndr");
+    TestResult result = new TestResult(test.id);
+    result.status = TestResult.Status.warning;
+    result.message = "NDR conformance target is missing";
+    test.results.add(result);
+    test.markInsufficientInformation("ndr_conformance_target_missing");
+
+    TestReport report = new TestReport();
+    report.tests.add(test);
+    return report;
   }
 }

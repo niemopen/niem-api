@@ -13,12 +13,14 @@ import jakarta.annotation.PostConstruct;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -44,8 +46,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
 /**
@@ -432,6 +436,18 @@ public class NdrValidationService {
         continue;
       }
 
+      CatalogDependency dependency = this.findUnavailableCatalogDependency(file, effectiveCatalog);
+      if (dependency != null) {
+        IOException exception = new IOException(dependency.message());
+        if ("xml_catalog_external_target".equals(dependency.reasonCode())) {
+          this.blockCatalogEvaluation(tests, test, file, exception);
+        }
+        else {
+          this.deferCatalogEvaluation(tests, test, file, exception);
+        }
+        continue;
+      }
+
       File tempResultsFiles = FileUtils.createTempFile("validation-ndr", "xml");
       try {
         Xslt30Transformer transformer = stylesheet.load30();
@@ -536,6 +552,113 @@ public class NdrValidationService {
     return message.contains("xml-catalog-not-set") || message.contains("xml catalog")
         && (message.contains("resolve") || message.contains("missing")
             || message.contains("cannot find") || message.contains("not found"));
+  }
+
+  /**
+   * Finds an imported namespace whose effective catalog mapping is unavailable to NDR evaluation.
+   *
+   * <p>The NDR stylesheets use {@code doc-available()} for catalog lookups. Saxon reports that
+   * condition through an XSLT message rather than an exception, so this dependency check runs
+   * before stylesheet transformation to preserve the unevaluated-result contract.
+   *
+   * @param schema schema whose imported namespaces are required
+   * @param catalog effective catalog supplied to the stylesheet
+   * @return unavailable dependency diagnostic, or null when imports are resolvable
+   * @throws Exception when the schema or catalog cannot be inspected
+   */
+  private CatalogDependency findUnavailableCatalogDependency(File schema, File catalog)
+      throws Exception {
+    Document schemaDocument = ValidationUtils.getDocument(schema);
+    NodeList imports = schemaDocument.getElementsByTagNameNS(
+        "http://www.w3.org/2001/XMLSchema", "import");
+    Map<String, String> mappings = new LinkedHashMap<>();
+    this.collectCatalogMappings(catalog.toPath().toAbsolutePath().normalize(), new HashSet<>(),
+        mappings);
+
+    for (int index = 0; index < imports.getLength(); index++) {
+      Element importElement = (Element) imports.item(index);
+      String namespace = importElement.getAttribute("namespace");
+      if (namespace == null || namespace.isBlank()) {
+        continue;
+      }
+      String location = mappings.get(namespace);
+      if (location == null || location.isBlank()) {
+        return new CatalogDependency("xml_catalog_unresolved_namespace",
+            "XML Catalog has no usable mapping for imported namespace " + namespace + ".");
+      }
+      URI targetUri;
+      try {
+        targetUri = URI.create(location);
+      }
+      catch (IllegalArgumentException exception) {
+        return new CatalogDependency("xml_catalog_unresolved_namespace",
+            "XML Catalog mapping for imported namespace " + namespace + " is invalid.");
+      }
+      if (targetUri.isAbsolute() || location.startsWith("/")) {
+        return new CatalogDependency("xml_catalog_external_target",
+            "XML Catalog mapping for imported namespace " + namespace
+                + " targets an external resource.");
+      }
+      Path target = catalog.toPath().toAbsolutePath().normalize().getParent()
+          .resolve(location.replace('\\', '/')).normalize();
+      if (!Files.isRegularFile(target)) {
+        return new CatalogDependency("xml_catalog_unresolved_namespace",
+            "XML Catalog mapping for imported namespace " + namespace
+                + " does not resolve to a local resource.");
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Collects URI mappings from an effective catalog and safe local nextCatalog documents.
+   *
+   * @param catalog catalog file to inspect
+   * @param visited catalog paths already inspected
+   * @param mappings namespace-to-resource mappings being accumulated
+   * @throws Exception when a catalog cannot be securely parsed
+   */
+  private void collectCatalogMappings(Path catalog, java.util.Set<Path> visited,
+      Map<String, String> mappings) throws Exception {
+    Path normalizedCatalog = catalog.toAbsolutePath().normalize();
+    if (!visited.add(normalizedCatalog) || !Files.isRegularFile(normalizedCatalog)) {
+      return;
+    }
+    Document document = ValidationUtils.getSecureCatalogDocument(normalizedCatalog.toFile());
+    NodeList uriNodes = document.getElementsByTagNameNS(
+        "urn:oasis:names:tc:entity:xmlns:xml:catalog", "uri");
+    for (int index = 0; index < uriNodes.getLength(); index++) {
+      Element uri = (Element) uriNodes.item(index);
+      String name = uri.getAttribute("name");
+      if (!name.isBlank()) {
+        mappings.putIfAbsent(name, uri.getAttribute("uri"));
+      }
+    }
+    NodeList nextNodes = document.getElementsByTagNameNS(
+        "urn:oasis:names:tc:entity:xmlns:xml:catalog", "nextCatalog");
+    for (int index = 0; index < nextNodes.getLength(); index++) {
+      Element next = (Element) nextNodes.item(index);
+      String location = next.getAttribute("catalog");
+      URI uri;
+      try {
+        uri = URI.create(location);
+      }
+      catch (IllegalArgumentException exception) {
+        continue;
+      }
+      if (uri.isAbsolute() || location.startsWith("/")) {
+        continue;
+      }
+      Path nextCatalog = normalizedCatalog.getParent()
+          .resolve(location.replace('\\', '/')).normalize();
+      this.collectCatalogMappings(nextCatalog, visited, mappings);
+    }
+  }
+
+  /**
+   * Describes a catalog dependency that prevents reliable NDR evaluation.
+   */
+  private record CatalogDependency(String reasonCode, String message) {
   }
 
   /**

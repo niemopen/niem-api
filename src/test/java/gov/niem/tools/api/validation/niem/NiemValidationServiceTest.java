@@ -321,6 +321,59 @@ public class NiemValidationServiceTest {
   }
 
   /**
+   * Records required missing catalog dependencies as unevaluated NDR information rather than
+   * treating the unavailable imported type as a conformance failure.
+   */
+  @Test
+  public void reportsRequiredCatalogDependencyAsInsufficientNdrInformation() throws Exception {
+    String messageCatalog = Files.readString(TestUtils.getResourcesFile(
+        "validation/niem/message-catalog/valid-5.0/iepd-catalog.xml").toPath());
+    String schema = "<xs:schema xmlns:ct=\"http://release.niem.gov/niem/conformanceTargets/3.0/\""
+        + " xmlns:ext=\"urn:required-dependency\""
+        + " xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " ct:conformanceTargets=\"http://reference.niem.gov/niem/specification/"
+        + "naming-and-design-rules/5.0/#ReferenceSchemaDocument\""
+        + " targetNamespace=\"urn:archive-required\">"
+        + "<xs:import namespace=\"urn:required-dependency\" schemaLocation=\"missing.xsd\"/>"
+        + "<xs:complexType name=\"DerivedType\"><xs:complexContent>"
+        + "<xs:extension base=\"ext:RequiredBaseType\"/></xs:complexContent></xs:complexType>"
+        + "</xs:schema>";
+    String xmlCatalog = "<catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\">"
+        + "<uri name=\"urn:required-dependency\" uri=\"missing.xsd\"/></catalog>";
+
+    ByteArrayOutputStream archiveBytes = new ByteArrayOutputStream();
+    try (ZipOutputStream archive = new ZipOutputStream(archiveBytes)) {
+      this.addZipEntry(archive, "iepd-catalog.xml", messageCatalog);
+      this.addZipEntry(archive, "xml-catalog.xml", xmlCatalog);
+      this.addZipEntry(archive, "schema.xsd", schema);
+    }
+
+    NiemValidationService service = new NiemValidationService();
+    service.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService();
+    service.ndrValidationService = new NdrValidationService();
+    service.ndrValidationService.init();
+    MockMultipartFile input = new MockMultipartFile("file", "message-specification.zip",
+        "application/zip", archiveBytes.toByteArray());
+
+    List<gov.niem.tools.api.validation.Test> tests =
+        service.validateMessageSpecification(input);
+
+    gov.niem.tools.api.validation.Test ndrTest = tests.stream()
+        .filter(test -> "validate-ndr".equals(test.id))
+        .filter(test -> test.reasonCode != null)
+        .findFirst().orElseThrow(() -> new AssertionError(tests.stream()
+            .map(test -> test.id + ": " + test.reasonCode + " / " + test.comments)
+            .toList().toString()));
+
+    assertEquals(gov.niem.tools.api.validation.Test.EvaluationState.insufficient_info,
+        ndrTest.evaluationState);
+    assertEquals(TestResult.Status.unset, ndrTest.status);
+    assertEquals("xml_catalog_unresolved_namespace", ndrTest.reasonCode);
+    assertTrue(ndrTest.results.stream().allMatch(
+        result -> result.status == TestResult.Status.unset));
+  }
+
+  /**
    * Includes consistent severity and summary metadata for an unrecognized catalog filename.
    */
   @Test

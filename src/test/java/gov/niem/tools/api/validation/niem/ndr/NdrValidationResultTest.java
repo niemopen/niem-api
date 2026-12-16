@@ -216,6 +216,70 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Retains a mixed supported and malformed target declaration as an unevaluated diagnostic.
+   */
+  @org.junit.jupiter.api.Test
+  public void reportsMalformedMixedTargetDeclaration() throws Exception {
+    String reference = "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+        + "#ReferenceSchemaDocument";
+    String malformed = "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+        + "#ReferenceSchema";
+
+    Test test = this.validateMixedTargetSchema(reference + " " + malformed);
+
+    assertUnevaluatedTargetDiagnostic(test, "ndr_conformance_target_invalid");
+  }
+
+  /**
+   * Retains a mixed supported and unsupported target declaration as an unevaluated diagnostic.
+   */
+  @org.junit.jupiter.api.Test
+  public void reportsUnsupportedMixedTargetDeclaration() throws Exception {
+    String reference = "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+        + "#ReferenceSchemaDocument";
+    String message = "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+        + "#MessageSchemaDocument";
+
+    Test test = this.validateMixedTargetSchema(reference + " " + message);
+
+    assertUnevaluatedTargetDiagnostic(test, "ndr_conformance_target_unsupported");
+  }
+
+  /**
+   * Runs NDR validation for a schema whose target metadata is intentionally inconsistent.
+   */
+  private Test validateMixedTargetSchema(String conformanceTargets) throws Exception {
+    Path schema = tempDir.resolve("mixed-target-schema.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " targetNamespace=\"urn:mixed-target\" conformanceTargets=\""
+        + conformanceTargets + "\"/>");
+
+    List<Test> tests = new NdrValidationService()
+        .validateXsdWithNdr(List.of(schema.toFile()), false);
+
+    assertEquals(1, tests.size());
+    return tests.get(0);
+  }
+
+  /**
+   * Verifies the shared state contract for a target-selection diagnostic.
+   */
+  private void assertUnevaluatedTargetDiagnostic(Test test, String reasonCode) {
+    assertFalse(test.ran);
+    assertEquals(Test.EvaluationState.insufficient_info, test.evaluationState);
+    assertEquals(TestResult.Status.unset, test.status);
+    assertEquals(reasonCode, test.reasonCode);
+    assertEquals(0, test.countErrors());
+    assertEquals(0, test.countWarnings());
+    assertEquals(0, test.countPassed());
+    assertEquals(1, test.results.size());
+    assertEquals(TestResult.Status.unset, test.results.get(0).status);
+    assertEquals(Test.EvaluationState.insufficient_info,
+        test.results.get(0).evaluationState);
+    assertEquals(reasonCode, test.results.get(0).reasonCode);
+  }
+
+  /**
    * Ignores structural SVRL nodes while retaining complete NDR findings.
    */
   @org.junit.jupiter.api.Test

@@ -1,6 +1,7 @@
 
 package gov.niem.tools.api.validation.niem;
 
+import gov.niem.tools.api.TestUtils;
 import gov.niem.tools.api.validation.TestResult;
 import gov.niem.tools.api.validation.niem.ndr.NdrValidationService;
 
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -266,6 +268,59 @@ public class NiemValidationServiceTest {
   }
 
   /**
+   * Keeps an unrelated missing catalog mapping as a catalog diagnostic without preventing NDR
+   * evaluation of the submitted schema.
+   */
+  @Test
+  public void preservesCatalogDependencyDiagnosticWhileNdrRemainsEvaluated() throws Exception {
+    String messageCatalog = Files.readString(TestUtils.getResourcesFile(
+        "validation/niem/message-catalog/valid-5.0/iepd-catalog.xml").toPath());
+    String schema = "<xs:schema xmlns:ct=\"http://release.niem.gov/niem/conformanceTargets/3.0/\""
+        + " xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " ct:conformanceTargets=\"http://reference.niem.gov/niem/specification/"
+        + "naming-and-design-rules/5.0/#ReferenceSchemaDocument\""
+        + " targetNamespace=\"urn:archive-evaluable\">"
+        + "<xs:element name=\"Root\" type=\"xs:string\"/></xs:schema>";
+    String xmlCatalog = "<catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\">"
+        + "<uri name=\"urn:unrelated-missing\" uri=\"missing.xsd\"/></catalog>";
+
+    ByteArrayOutputStream archiveBytes = new ByteArrayOutputStream();
+    try (ZipOutputStream archive = new ZipOutputStream(archiveBytes)) {
+      this.addZipEntry(archive, "iepd-catalog.xml", messageCatalog);
+      this.addZipEntry(archive, "xml-catalog.xml", xmlCatalog);
+      this.addZipEntry(archive, "schema.xsd", schema);
+    }
+
+    NiemValidationService service = new NiemValidationService();
+    service.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService();
+    service.ndrValidationService = new NdrValidationService();
+    service.ndrValidationService.init();
+    MockMultipartFile input = new MockMultipartFile("file", "message-specification.zip",
+        "application/zip", archiveBytes.toByteArray());
+
+    List<gov.niem.tools.api.validation.Test> tests =
+        service.validateMessageSpecification(input);
+
+    gov.niem.tools.api.validation.Test catalogTest = tests.stream()
+        .filter(test -> "xml_catalog_target_resolution".equals(test.id))
+        .findFirst().orElseThrow(() -> new AssertionError(tests.stream()
+            .map(test -> test.id + ": " + test.comments + " / "
+                + test.results.stream().map(result -> result.comment).toList())
+            .toList().toString()));
+    gov.niem.tools.api.validation.Test ndrTest = tests.stream()
+        .filter(test -> test.id != null && test.id.startsWith("validate-ndr-"))
+        .findFirst().orElseThrow();
+
+    assertEquals(TestResult.Status.error, catalogTest.status);
+    assertEquals("xml_catalog_missing_target", catalogTest.results.get(0).reasonCode);
+    assertTrue(ndrTest.ran);
+    assertEquals(gov.niem.tools.api.validation.Test.EvaluationState.evaluated,
+        ndrTest.evaluationState);
+    assertTrue(ndrTest.results.stream().noneMatch(result -> "xml_catalog_unresolved_namespace"
+        .equals(result.reasonCode) || "xml_catalog_external_target".equals(result.reasonCode)));
+  }
+
+  /**
    * Includes consistent severity and summary metadata for an unrecognized catalog filename.
    */
   @Test
@@ -290,5 +345,19 @@ public class NiemValidationServiceTest {
    */
   private File createFile(String filename) throws Exception {
     return Files.createFile(tempDir.resolve(filename)).toFile();
+  }
+
+  /**
+   * Adds a UTF-8 text entry to a message-specification test archive.
+   *
+   * @param archive destination ZIP stream
+   * @param name archive-relative entry name
+   * @param content entry content
+   * @throws Exception when the entry cannot be written
+   */
+  private void addZipEntry(ZipOutputStream archive, String name, String content) throws Exception {
+    archive.putNextEntry(new ZipEntry(name));
+    archive.write(content.getBytes(StandardCharsets.UTF_8));
+    archive.closeEntry();
   }
 }

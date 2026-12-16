@@ -169,6 +169,38 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Does not select a supported rule set when a malformed NDR target is also supplied.
+   */
+  @org.junit.jupiter.api.Test
+  public void rejectsSupportedTargetWithMalformedNdrTarget() {
+    NdrValidationService service = new NdrValidationService();
+    String reference = "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+        + "#ReferenceSchemaDocument";
+    String malformed = "http://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/"
+        + "#ReferenceSchema";
+
+    assertEquals("ndr_conformance_target_invalid",
+        service.selectNdrTarget(reference + " " + malformed).reasonCode());
+    assertNull(service.selectNdrTarget(reference + " " + malformed).key());
+  }
+
+  /**
+   * Does not select a supported rule set when an unsupported NDR target is also supplied.
+   */
+  @org.junit.jupiter.api.Test
+  public void rejectsSupportedTargetWithUnsupportedNdrTarget() {
+    NdrValidationService service = new NdrValidationService();
+    String reference = "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+        + "#ReferenceSchemaDocument";
+    String message = "https://docs.oasis-open.org/niemopen/ns/specification/NDR/6.0/"
+        + "#MessageSchemaDocument";
+
+    assertEquals("ndr_conformance_target_unsupported",
+        service.selectNdrTarget(reference + " " + message).reasonCode());
+    assertNull(service.selectNdrTarget(reference + " " + message).key());
+  }
+
+  /**
    * Ignores structural SVRL nodes while retaining complete NDR findings.
    */
   @org.junit.jupiter.api.Test

@@ -181,7 +181,8 @@ public class NdrValidationService {
    * <p>Unknown, malformed, and recognized-but-unsupported targets are returned as diagnostics
    * instead of being treated as a successful validation with no rule execution. Non-NDR targets
    * may coexist with one supported NDR target because conformance-target attributes can identify
-   * more than one specification.
+   * more than one specification. Multiple NDR declarations do not: a supported target combined
+   * with a malformed or unsupported NDR target is retained as a target diagnostic.
    *
    * @param conformanceTargets whitespace-separated conformance-target URI values
    * @return supported selection or an explicit target diagnostic
@@ -229,19 +230,23 @@ public class NdrValidationService {
       }
     }
 
-    if (supportedKey != null) {
+    if (supportedKey != null && malformedTarget == null && unsupportedTarget == null) {
       return new NdrTargetSelection(supportedKey, null, null, supportedTarget);
     }
-    if (unsupportedTarget != null) {
-      return new NdrTargetSelection(null, "ndr_conformance_target_unsupported",
-          "NDR CONFORMANCE TARGET IS RECOGNIZED BUT NOT SUPPORTED.",
-          "The supplied target is not associated with a bundled NDR rule set: "
-              + unsupportedTarget);
-    }
     if (malformedTarget != null) {
-      return new NdrTargetSelection(null, "ndr_conformance_target_invalid",
-          "NDR CONFORMANCE TARGET IS MALFORMED.  UNABLE TO RUN VALIDATION TESTS.",
-          "Correct the supplied NDR conformance target URI: " + malformedTarget);
+      String message = supportedKey == null
+          ? "NDR CONFORMANCE TARGET IS MALFORMED.  UNABLE TO RUN VALIDATION TESTS."
+          : "INCONSISTENT NDR CONFORMANCE TARGETS FOUND.  UNABLE TO RUN VALIDATION TESTS.";
+      return new NdrTargetSelection(null, "ndr_conformance_target_invalid", message,
+          "Correct the malformed NDR conformance target URI: " + malformedTarget);
+    }
+    if (unsupportedTarget != null) {
+      String message = supportedKey == null
+          ? "NDR CONFORMANCE TARGET IS RECOGNIZED BUT NOT SUPPORTED."
+          : "INCONSISTENT NDR CONFORMANCE TARGETS FOUND.  UNABLE TO RUN VALIDATION TESTS.";
+      return new NdrTargetSelection(null, "ndr_conformance_target_unsupported", message,
+          "The supplied NDR target is not associated with a bundled rule set: "
+              + unsupportedTarget);
     }
     return new NdrTargetSelection(null, "ndr_conformance_target_unknown",
         "NDR CONFORMANCE TARGET IS UNKNOWN.  UNABLE TO RUN VALIDATION TESTS.",

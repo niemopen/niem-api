@@ -351,6 +351,30 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Parses compact SVRL active-pattern metadata emitted on the opening element line.
+   */
+  @org.junit.jupiter.api.Test
+  public void parsesCompactActivePatternMetadata() throws Exception {
+    Path schema = tempDir.resolve("compact-schema.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " targetNamespace=\"urn:compact\"/>");
+    Path svrl = tempDir.resolve("compact-results.xml");
+    Files.writeString(svrl, String.join("\n",
+        "<svrl:active-pattern document=\"compact-schema.xsd\" id=\"rule_compact\""
+            + " name=\"Compact rule\">",
+        "<svrl:fired-rule context=\"xs:schema\"/>",
+        "</svrl:active-pattern>",
+        "</svrl:schematron-output>"));
+
+    List<Test> tests = this.processResults(svrl, schema, "6.0-ref");
+
+    assertEquals(1, tests.size());
+    assertEquals("rule_compact", tests.get(0).ruleNumber);
+    assertEquals("Compact rule", tests.get(0).description);
+    assertEquals(TestResult.Status.passed, tests.get(0).status);
+  }
+
+  /**
    * Keeps a finding when a documentation XPath has no component ancestor.
    */
   @org.junit.jupiter.api.Test

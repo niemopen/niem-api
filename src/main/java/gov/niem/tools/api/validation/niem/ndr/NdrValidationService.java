@@ -640,18 +640,20 @@ public class NdrValidationService {
           continue;
         }
 
-        // Rule ID
-        line = this.readRequiredLine(reader, "rule identifier");
-
-        if (line.contains("line=")) {
-          line = this.readRequiredLine(reader, "rule identifier");
+        // Saxon may serialize active-pattern attributes on the opening element, while other
+        // serializers place them on separate indented lines. Accept both layouts without
+        // interpreting the first structural SVRL child as rule metadata.
+        String ruleId = this.getOptionalAttribute(line, "id");
+        String ruleTitle = this.getOptionalAttribute(line, "name");
+        while (ruleId == null || ruleTitle == null) {
+          line = this.readRequiredLine(reader, ruleId == null ? "rule identifier" : "rule title");
+          if (ruleId == null) {
+            ruleId = this.getOptionalAttribute(line, "id");
+          }
+          if (ruleTitle == null) {
+            ruleTitle = this.getOptionalAttribute(line, "name");
+          }
         }
-
-        String ruleId = this.getRequiredAttribute(line, "id", "rule identifier");
-
-        // Rule title
-        line = this.readRequiredLine(reader, "rule title");
-        final String ruleTitle = this.getRequiredAttribute(line, "name", "rule title");
 
         Test test = new Test("validate-ndr-" + ruleId);
         test.startTest();
@@ -777,22 +779,16 @@ public class NdrValidationService {
   }
 
   /**
-   * Extracts a required attribute from one generated SVRL line.
+   * Extracts an optional XML attribute from a serialized SVRL line.
    *
-   * @param line SVRL line containing the attribute
+   * @param line serialized SVRL line
    * @param attribute attribute name
-   * @param description expected content description
-   * @return attribute value
-   * @throws IOException when the attribute is absent
+   * @return attribute value, or null when the line does not contain it
    */
-  private String getRequiredAttribute(String line, String attribute, String description)
-      throws IOException {
+  private String getOptionalAttribute(String line, String attribute) {
     Pattern pattern = Pattern.compile("\\b" + Pattern.quote(attribute) + "=\"([^\"]*)\"");
     Matcher matcher = pattern.matcher(line);
-    if (!matcher.find()) {
-      throw new IOException("Malformed SVRL output: missing " + description);
-    }
-    return matcher.group(1);
+    return matcher.find() ? matcher.group(1) : null;
   }
 
   /**

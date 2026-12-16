@@ -410,6 +410,54 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Fails closed when an archive schema mixes a supported NDR target with malformed NDR metadata.
+   */
+  @Test
+  public void reportsMalformedMixedNdrTargetFromArchiveJsonEndpoint() throws Exception {
+    ValidationController controller = this.createTargetArchiveHttpController();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    String referenceTarget = "http://reference.niem.gov/niem/specification/"
+        + "naming-and-design-rules/5.0/#ReferenceSchemaDocument";
+    String malformedTarget = "http://reference.niem.gov/niem/specification/"
+        + "naming-and-design-rules/5.0/#ReferenceSchema";
+
+    MvcResult response = mockMvc.perform(multipart("/validation/message-specification")
+            .file(this.createTargetArchive(referenceTarget + " " + malformedTarget)))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andReturn();
+
+    JsonNode report = new ObjectMapper().readTree(response.getResponse().getContentAsString());
+    JsonNode ndrTest = this.findTest(report, "validate-ndr");
+    assertNotNull(ndrTest);
+    assertEquals("insufficient_info", ndrTest.get("evaluationState").asText());
+    assertEquals("ndr_conformance_target_invalid", ndrTest.get("reasonCode").asText());
+    assertEquals("unset", ndrTest.get("status").asText());
+    assertEquals(false, ndrTest.get("ran").asBoolean());
+    assertEquals(0, report.get("errors").asInt());
+  }
+
+  /**
+   * Keeps a missing NDR target as an unevaluated archive diagnostic rather than a failure.
+   */
+  @Test
+  public void reportsMissingNdrTargetFromArchiveCsvEndpoint() throws Exception {
+    ValidationController controller = this.createTargetArchiveHttpController();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+    String csv = mockMvc.perform(multipart("/validation/message-specification")
+            .file(this.createTargetArchive(null))
+            .param("mediaType", "csv"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.valueOf("text/csv")))
+        .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+    assertTrue(csv.contains("ndr_conformance_target_missing"), csv);
+    assertTrue(csv.contains("insufficient_info"), csv);
+    assertTrue(csv.contains("unset"), csv);
+  }
+
+  /**
    * Creates a report representing a schema whose NDR target cannot be evaluated.
    *
    * @return report with synchronized test and result diagnostics
@@ -494,17 +542,63 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Creates an archive endpoint controller using the production NDR target classifier.
+   *
+   * @return configured controller for target metadata tests
+   * @throws Exception if validator mocks cannot be configured
+   */
+  private ValidationController createTargetArchiveHttpController() throws Exception {
+    gov.niem.tools.api.validation.xml.XmlValidationService xmlService =
+        mock(gov.niem.tools.api.validation.xml.XmlValidationService.class);
+    when(xmlService.validateXmlOnly(any(java.io.File.class),
+        any(javax.xml.transform.Source[].class), any(String.class), any(String.class)))
+        .thenReturn(this.createEvaluatedTest("validate-message-catalog",
+            TestResult.Status.passed));
+    when(xmlService.validateXsd(any(java.io.File[].class))).thenReturn(
+        this.createEvaluatedTest("xsd-validation", TestResult.Status.passed));
+    when(xmlService.validateXmlCatalogArchive(any(java.io.File.class),
+        any(java.nio.file.Path.class))).thenReturn(new LinkedList<>());
+
+    gov.niem.tools.api.validation.niem.NiemValidationService niemService =
+        new gov.niem.tools.api.validation.niem.NiemValidationService();
+    ReflectionTestUtils.setField(niemService, "xmlValidationService", xmlService);
+    ReflectionTestUtils.setField(niemService, "ndrValidationService",
+        new gov.niem.tools.api.validation.niem.ndr.NdrValidationService());
+
+    ValidationController controller = new ValidationController();
+    controller.niemValidationService = niemService;
+    controller.validationService = new gov.niem.tools.api.validation.base.ValidationService();
+    controller.xmlValidationService = xmlService;
+    return controller;
+  }
+
+  /**
    * Creates a small archive with the recognized message catalog, XML Catalog, and XSD inputs.
    *
    * @return multipart archive upload
    * @throws Exception if the archive cannot be created
    */
   private MockMultipartFile createMessageSpecificationArchive() throws Exception {
+    return this.createTargetArchive(null);
+  }
+
+  /**
+   * Creates a small archive containing a schema with optional NDR target metadata.
+   *
+   * @param conformanceTargets NDR target declaration, or null to omit the attribute
+   * @return multipart archive upload
+   * @throws Exception if the archive cannot be created
+   */
+  private MockMultipartFile createTargetArchive(String conformanceTargets) throws Exception {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     try (ZipOutputStream archive = new ZipOutputStream(bytes)) {
       this.addZipEntry(archive, "iepd-catalog.xml", "<catalog/>");
-      this.addZipEntry(archive, "xml-catalog.xml", "<catalog/>");
-      this.addZipEntry(archive, "schema.xsd", "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>");
+      this.addZipEntry(archive, "xml-catalog.xml",
+          "<catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\"/>");
+      String targetAttribute = conformanceTargets == null ? "" : " conformanceTargets=\""
+          + conformanceTargets + "\"";
+      this.addZipEntry(archive, "schema.xsd", "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+          + targetAttribute + " targetNamespace=\"urn:archive-target\"/>");
     }
     return new MockMultipartFile("file", "message-specification.zip", "application/zip",
         bytes.toByteArray());

@@ -154,7 +154,8 @@ public class NiemValidationServiceTest {
     NiemValidationService service = new NiemValidationService();
     service.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService() {
       @Override
-      public gov.niem.tools.api.validation.Test validateXsd(File[] files) {
+      public gov.niem.tools.api.validation.Test validateXsd(File[] files,
+          java.nio.file.Path allowedDirectory) {
         return new gov.niem.tools.api.validation.Test("xsd-validation");
       }
     };
@@ -196,7 +197,8 @@ public class NiemValidationServiceTest {
     NiemValidationService service = new NiemValidationService();
     service.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService() {
       @Override
-      public gov.niem.tools.api.validation.Test validateXsd(File[] files) {
+      public gov.niem.tools.api.validation.Test validateXsd(File[] files,
+          java.nio.file.Path allowedDirectory) {
         throw new IllegalStateException("XSD validator unavailable");
       }
     };
@@ -212,6 +214,55 @@ public class NiemValidationServiceTest {
     assertEquals(TestResult.Status.error, xsdFailure.status);
     assertEquals("Unable to validate XML schemas.", xsdFailure.comments);
     assertEquals("XSD validator unavailable", xsdFailure.results.get(0).comment);
+  }
+
+  /**
+   * Supplies the extracted archive root when validating message-specification schema relationships.
+   */
+  @Test
+  public void validatesMessageSpecificationSchemasWithinArchiveBoundary() throws Exception {
+    ByteArrayOutputStream archiveBytes = new ByteArrayOutputStream();
+    try (ZipOutputStream archive = new ZipOutputStream(archiveBytes)) {
+      archive.putNextEntry(new ZipEntry("iepd-catalog.xml"));
+      archive.write("<catalog/>".getBytes());
+      archive.closeEntry();
+      archive.putNextEntry(new ZipEntry("common.xsd"));
+      archive.write("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>".getBytes());
+      archive.closeEntry();
+      archive.putNextEntry(new ZipEntry("main.xsd"));
+      archive.write(("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+          + "<xs:include schemaLocation=\"common.xsd\"/>"
+          + "</xs:schema>").getBytes());
+      archive.closeEntry();
+    }
+
+    final Path[] allowedDirectory = new Path[1];
+    NiemValidationService service = new NiemValidationService();
+    service.xmlValidationService = new gov.niem.tools.api.validation.xml.XmlValidationService() {
+      @Override
+      public gov.niem.tools.api.validation.Test validateXsd(File[] files, Path allowedPath)
+          throws org.xml.sax.SAXException, java.io.IOException {
+        allowedDirectory[0] = allowedPath;
+        return super.validateXsd(files, allowedPath);
+      }
+    };
+    service.ndrValidationService = new NdrValidationService() {
+      @Override
+      public List<gov.niem.tools.api.validation.Test> validateXsdWithNdr(List<File> files,
+          Boolean skipNiem) {
+        return List.of();
+      }
+    };
+
+    MockMultipartFile input = new MockMultipartFile("file", "message-specification.zip",
+        "application/zip", archiveBytes.toByteArray());
+    List<gov.niem.tools.api.validation.Test> tests =
+        service.validateMessageSpecification(input);
+
+    assertTrue(allowedDirectory[0] != null);
+    assertEquals(2, tests.size());
+    assertEquals("validate-xsd", tests.get(1).id);
+    assertEquals(TestResult.Status.passed, tests.get(1).status);
   }
 
   /**

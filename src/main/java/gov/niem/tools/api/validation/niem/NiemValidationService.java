@@ -100,7 +100,7 @@ public class NiemValidationService {
       // TODO: [TEST] Validate sample instances and XSD in one step if present
 
       // TODO: [TEST] If no sample instances, validate XSDs only
-      this.testXsdValidation(tests, xsdFileArray);
+      this.testXsdValidation(tests, xsdFileArray, tempPath);
 
       // Validate XML catalogs and their archive-local targets.
       List<File> xmlCatalogFiles = this.findFilenameList(files, "xml-catalog.xml");
@@ -355,9 +355,10 @@ public class NiemValidationService {
    * Creates a test to record the outcome of a XML Schema validation and adds it to
    * the given list of tests.
    */
-  private void testXsdValidation(List<Test> tests, File[] files) throws SAXException, IOException {
+  private void testXsdValidation(List<Test> tests, File[] files, Path allowedDirectory)
+      throws SAXException, IOException {
     try {
-      Test test = xmlValidationService.validateXsd(files);
+      Test test = xmlValidationService.validateXsd(files, allowedDirectory);
       tests.add(test);
     }
     catch (SAXException exception) {

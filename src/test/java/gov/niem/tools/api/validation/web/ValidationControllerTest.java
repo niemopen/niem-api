@@ -458,6 +458,37 @@ public class ValidationControllerTest {
   }
 
   /**
+   * Allows a supported NDR target to coexist with an unrelated specification target in an archive.
+   */
+  @Test
+  public void evaluatesSupportedNdrTargetWithUnrelatedArchiveTarget() throws Exception {
+    ValidationController controller = this.createTargetArchiveHttpController();
+    MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+    String referenceTarget = "http://reference.niem.gov/niem/specification/"
+        + "naming-and-design-rules/5.0/#ReferenceSchemaDocument";
+    String unrelatedTarget = "https://example.test/specification/other#SchemaDocument";
+
+    MvcResult response = mockMvc.perform(multipart("/validation/message-specification")
+            .file(this.createTargetArchive(referenceTarget + " " + unrelatedTarget)))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andReturn();
+
+    JsonNode report = new ObjectMapper().readTree(response.getResponse().getContentAsString());
+    boolean hasEvaluatedNdrTest = false;
+    for (JsonNode test : report.get("tests")) {
+      if (test.get("id").asText().startsWith("validate-ndr-")
+          && "evaluated".equals(test.get("evaluationState").asText())) {
+        hasEvaluatedNdrTest = true;
+      }
+      String reasonCode = test.has("reasonCode") ? test.get("reasonCode").asText() : null;
+      assertTrue(!"ndr_conformance_target_invalid".equals(reasonCode), test.toString());
+      assertTrue(!"ndr_conformance_target_missing".equals(reasonCode), test.toString());
+    }
+    assertTrue(hasEvaluatedNdrTest, report.toString());
+  }
+
+  /**
    * Creates a report representing a schema whose NDR target cannot be evaluated.
    *
    * @return report with synchronized test and result diagnostics
@@ -519,6 +550,8 @@ public class ValidationControllerTest {
             TestResult.Status.passed));
     when(xmlService.validateXsd(any(java.io.File[].class))).thenReturn(
         this.createEvaluatedTest("xsd-validation", TestResult.Status.passed));
+    when(xmlService.validateXsd(any(java.io.File[].class), any(java.nio.file.Path.class)))
+        .thenReturn(this.createEvaluatedTest("xsd-validation", TestResult.Status.passed));
     when(xmlService.validateXmlCatalogArchive(any(java.io.File.class),
         any(java.nio.file.Path.class)))
         .thenReturn(this.createArchiveCatalogTests());
@@ -556,6 +589,8 @@ public class ValidationControllerTest {
             TestResult.Status.passed));
     when(xmlService.validateXsd(any(java.io.File[].class))).thenReturn(
         this.createEvaluatedTest("xsd-validation", TestResult.Status.passed));
+    when(xmlService.validateXsd(any(java.io.File[].class), any(java.nio.file.Path.class)))
+        .thenReturn(this.createEvaluatedTest("xsd-validation", TestResult.Status.passed));
     when(xmlService.validateXmlCatalogArchive(any(java.io.File.class),
         any(java.nio.file.Path.class))).thenReturn(new LinkedList<>());
 
@@ -563,13 +598,27 @@ public class ValidationControllerTest {
         new gov.niem.tools.api.validation.niem.NiemValidationService();
     ReflectionTestUtils.setField(niemService, "xmlValidationService", xmlService);
     ReflectionTestUtils.setField(niemService, "ndrValidationService",
-        new gov.niem.tools.api.validation.niem.ndr.NdrValidationService());
+        this.createInitializedNdrService());
 
     ValidationController controller = new ValidationController();
     controller.niemValidationService = niemService;
     controller.validationService = new gov.niem.tools.api.validation.base.ValidationService();
     controller.xmlValidationService = xmlService;
     return controller;
+  }
+
+  /**
+   * Initializes the production NDR service for route-level target-selection coverage.
+   *
+   * @return initialized NDR validation service
+   * @throws Exception if bundled stylesheets cannot be loaded
+   */
+  private gov.niem.tools.api.validation.niem.ndr.NdrValidationService createInitializedNdrService()
+      throws Exception {
+    gov.niem.tools.api.validation.niem.ndr.NdrValidationService service =
+        new gov.niem.tools.api.validation.niem.ndr.NdrValidationService();
+    service.init();
+    return service;
   }
 
   /**

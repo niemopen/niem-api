@@ -193,6 +193,74 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Rejects an archive schema relationship that escapes the extracted archive root.
+   */
+  @Test
+  public void checkMessageSpecificationSchemaRejectsEscapingImport() throws Exception {
+    Path archivePath = Files.createTempDirectory("message-schema-archive-");
+    Path outsideSchema = Files.createTempFile(archivePath.getParent(), "outside-schema-", ".xsd");
+    try {
+      Files.writeString(outsideSchema,
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>");
+      Path schemaPath = archivePath.resolve("main.xsd");
+      Files.writeString(schemaPath,
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+              + "<xs:include schemaLocation=\"../" + outsideSchema.getFileName() + "\"/>"
+              + "</xs:schema>");
+
+      Exception exception = assertThrows(Exception.class,
+          () -> xmlValidationService.validateXsd(new File[] {schemaPath.toFile()}, archivePath));
+
+      assertTrue(exception.getMessage().contains("schema")
+          || exception.getMessage().contains("resource"));
+    }
+    finally {
+      Files.deleteIfExists(outsideSchema);
+      Files.walk(archivePath).sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+        try {
+          Files.deleteIfExists(path);
+        }
+        catch (IOException ignored) {
+          // Preserve the original validation result.
+        }
+      });
+    }
+  }
+
+  /**
+   * Accepts an archive schema relationship that remains below the extracted archive root.
+   */
+  @Test
+  public void checkMessageSpecificationSchemaAllowsContainedInclude() throws Exception {
+    Path archivePath = Files.createTempDirectory("message-schema-archive-");
+    try {
+      Files.writeString(archivePath.resolve("common.xsd"),
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/> ");
+      Path schemaPath = archivePath.resolve("main.xsd");
+      Files.writeString(schemaPath,
+          "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+              + "<xs:include schemaLocation=\"common.xsd\"/>"
+              + "</xs:schema>");
+
+      gov.niem.tools.api.validation.Test test = xmlValidationService.validateXsd(
+          new File[] {schemaPath.toFile()}, archivePath);
+
+      assertEquals(1, test.countPassed());
+      assertEquals(0, test.countErrors());
+    }
+    finally {
+      Files.walk(archivePath).sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+        try {
+          Files.deleteIfExists(path);
+        }
+        catch (IOException ignored) {
+          // Preserve the original validation result.
+        }
+      });
+    }
+  }
+
+  /**
    * Check for two passing tests for a valid XML instance and a valid XML schema.
    */
   @Test

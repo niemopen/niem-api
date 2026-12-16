@@ -58,7 +58,7 @@ public class XmlValidationService {
    * @throws SAXException when schema parsing or compilation fails
    * @throws IOException when a schema cannot be read
    */
-  private Test validateXsd(File[] xsdFiles, Path allowedDirectory)
+  public Test validateXsd(File[] xsdFiles, Path allowedDirectory)
       throws SAXException, IOException {
 
     // Setup

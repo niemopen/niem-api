@@ -850,7 +850,7 @@ public class NdrValidationService {
       case "5.0":
         return "https://reference.niem.gov/niem/specification/naming-and-design-rules/5.0/niem-ndr-5.0.html#" + ruleId;
       case "6.0":
-        return "https://niemopen.github.io/niem-naming-design-rules/ndr-v6.0-psd01.html#" + ruleId;
+        return "https://niemopen.github.io/niem-naming-design-rules/ndr-v6.0-ps01.html#" + ruleId;
       default:
         return "";
     }

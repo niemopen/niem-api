@@ -375,7 +375,7 @@ public class NdrValidationResultTest {
 
     assertEquals(1, tests.size());
     assertEquals("rule_5-1", tests.get(0).ruleNumber);
-    assertTrue(tests.get(0).ruleUrl.contains("niem-naming-design-rules/ndr-v6.0"));
+    assertTrue(tests.get(0).ruleUrl.contains("niem-naming-design-rules/ndr-v6.0-ps01.html#"));
     assertFalse(tests.get(0).notes.contains("legacy rule mapping"));
     assertEquals(TestResult.Status.error, tests.get(0).status);
   }

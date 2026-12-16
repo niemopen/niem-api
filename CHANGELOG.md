@@ -59,7 +59,7 @@ General update and cleanup milestone: [`2.0-alpha06-update`](https://github.com/
 
 **Validation and Error Reporting**
 
-- Added draft NDR 6.0 validation by adapting the NDR 5.0 rule set, updating namespaces, and mapping rule numbers to draft 6.0 identifiers ([#73](https://github.com/niemopen/niem-api/issues/73)).
+- Added NDR 6.0 validation using the official NIEM Open REF, EXT, and SUB rule artifacts with native rule identifiers ([#73](https://github.com/niemopen/niem-api/issues/73)).
 - Added rule links to validation reports and improved skipped-schema categories and result information ([#87](https://github.com/niemopen/niem-api/issues/87), [#103](https://github.com/niemopen/niem-api/issues/103), [#104](https://github.com/niemopen/niem-api/issues/104)).
 - Fixed empty CSV validation responses and missing NDR 3.0 and 6.0 validation results ([#110](https://github.com/niemopen/niem-api/issues/110), [#111](https://github.com/niemopen/niem-api/issues/111)).
 - Removed temporary-directory paths from validation error messages and added clearer handling for unsupported CMF versions ([#85](https://github.com/niemopen/niem-api/issues/85), [#86](https://github.com/niemopen/niem-api/issues/86)).
@@ -72,7 +72,7 @@ General update and cleanup milestone: [`2.0-alpha06-update`](https://github.com/
 
 **Known Limitations**
 
-- NDR 6.0 validation uses an older NDR 5-derived mapping rather than the approved NDR 6.0 PS01 rules; final SET-rule support remains tracked in [#74](https://github.com/niemopen/niem-api/issues/74).
+- NDR 6.0 Message-target validation remains unsupported because no separate authoritative bundled message-target stylesheet is available.
 
 ## `2.0-alpha05`
 

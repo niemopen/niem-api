@@ -164,7 +164,7 @@ public class NiemValidationServiceTest {
     service.ndrValidationService = new NdrValidationService() {
       @Override
       public List<gov.niem.tools.api.validation.Test> validateXsdWithNdr(List<File> files,
-          Boolean skipNiem) throws Exception {
+          Boolean skipNiem, File suppliedCatalog, Path allowedDirectory) throws Exception {
         throw new java.io.IOException("NDR service unavailable");
       }
     };
@@ -251,7 +251,7 @@ public class NiemValidationServiceTest {
     service.ndrValidationService = new NdrValidationService() {
       @Override
       public List<gov.niem.tools.api.validation.Test> validateXsdWithNdr(List<File> files,
-          Boolean skipNiem) {
+          Boolean skipNiem, File suppliedCatalog, Path allowedDirectory) {
         return List.of();
       }
     };

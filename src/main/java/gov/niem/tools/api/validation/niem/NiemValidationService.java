@@ -126,10 +126,11 @@ public class NiemValidationService {
         List<Test> ndrTests;
         if (catalogFiles.size() == 1) {
           ndrTests = this.ndrValidationService.validateXsdWithNdr(xsdFiles, true,
-              catalogFiles.get(0));
+              catalogFiles.get(0), tempPath);
         }
         else {
-          ndrTests = this.ndrValidationService.validateXsdWithNdr(xsdFiles, true);
+          ndrTests = this.ndrValidationService.validateXsdWithNdr(xsdFiles, true,
+              null, tempPath);
         }
         tests.addAll(ndrTests);
       }
@@ -447,7 +448,7 @@ public class NiemValidationService {
 
       List<File> catalogFiles = this.findFilenameList(archiveFiles, "xml-catalog.xml");
       File catalog = catalogFiles.size() == 1 ? catalogFiles.get(0) : null;
-      return ndrValidationService.validateXsdWithNdr(files, true, catalog);
+      return ndrValidationService.validateXsdWithNdr(files, true, catalog, tempPath);
     }
     finally {
       FileUtils.deleteTempDirQuietly(tempPath);

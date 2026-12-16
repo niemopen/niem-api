@@ -613,7 +613,7 @@ public class ValidationControllerTest {
     gov.niem.tools.api.validation.niem.ndr.NdrValidationService ndrService =
         mock(gov.niem.tools.api.validation.niem.ndr.NdrValidationService.class);
     when(ndrService.validateXsdWithNdr(any(List.class), any(Boolean.class),
-        any(java.io.File.class))).thenReturn(new LinkedList<>(
+        any(java.io.File.class), any(java.nio.file.Path.class))).thenReturn(new LinkedList<>(
             List.of(this.createInsufficientInformationTest())));
 
     gov.niem.tools.api.validation.niem.NiemValidationService niemService =

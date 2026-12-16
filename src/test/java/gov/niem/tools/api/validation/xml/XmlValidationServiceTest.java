@@ -137,6 +137,62 @@ public class XmlValidationServiceTest {
   }
 
   /**
+   * Applies archive-local schema resolution through the public ZIP validation operation.
+   */
+  @Test
+  public void checkXsdValidationZip_AllowsContainedImport() throws Exception {
+    Path zipPath = Files.createTempFile("contained-schema-", ".zip");
+    try {
+      try (ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(zipPath))) {
+        output.putNextEntry(new ZipEntry("common.xsd"));
+        output.write(("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" "
+            + "targetNamespace=\"urn:common\"/>").getBytes());
+        output.closeEntry();
+        output.putNextEntry(new ZipEntry("main.xsd"));
+        output.write(("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+            + "<xs:import namespace=\"urn:common\" schemaLocation=\"common.xsd\"/>"
+            + "</xs:schema>").getBytes());
+        output.closeEntry();
+      }
+
+      gov.niem.tools.api.validation.Test test = xmlValidationService.validateXsdZip(
+          zipPath.toFile());
+
+      assertEquals(1, test.countPassed());
+      assertEquals(0, test.countErrors());
+    }
+    finally {
+      Files.deleteIfExists(zipPath);
+    }
+  }
+
+  /**
+   * Applies archive-root containment through the public ZIP validation operation.
+   */
+  @Test
+  public void checkXsdValidationZipRejectsEscapingImport() throws Exception {
+    Path zipPath = Files.createTempFile("escaping-schema-", ".zip");
+    try {
+      try (ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(zipPath))) {
+        output.putNextEntry(new ZipEntry("main.xsd"));
+        output.write(("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+            + "<xs:import schemaLocation=\"../outside.xsd\"/>"
+            + "</xs:schema>").getBytes());
+        output.closeEntry();
+      }
+
+      gov.niem.tools.api.validation.Test test = xmlValidationService.validateXsdZip(
+          zipPath.toFile());
+
+      assertEquals(0, test.countPassed());
+      assertTrue(test.countErrors() > 0);
+    }
+    finally {
+      Files.deleteIfExists(zipPath);
+    }
+  }
+
+  /**
    * Check for two passing tests for a valid XML instance and a valid XML schema.
    */
   @Test

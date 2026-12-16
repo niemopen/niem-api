@@ -111,9 +111,15 @@ public class XmlCatalogService {
 
     Path base = this.findCommonParent(paths);
     GeneratedCatalog generated = this.createCatalog(base, paths, CATALOG_FILENAME, false);
-    File catalog = Files.createTempFile(base, ".validation-catalog-", ".xml").toFile();
-    Files.write(catalog.toPath(), generated.bytes());
-    return catalog;
+    File catalog = Files.createTempFile(base, "niem-api-tmp-validation-catalog-", ".xml").toFile();
+    try {
+      Files.write(catalog.toPath(), generated.bytes());
+      return catalog;
+    }
+    catch (Exception exception) {
+      FileUtils.deleteTempFileQuietly(catalog.toPath());
+      throw exception;
+    }
   }
 
   /**
@@ -164,9 +170,16 @@ public class XmlCatalogService {
     this.appendMappings(document, fallbackMappings, catalogPath.getParent(), archiveRoot);
 
     Path parent = catalogPath.getParent();
-    File effectiveCatalog = Files.createTempFile(parent, ".validation-effective-", ".xml").toFile();
-    Files.write(effectiveCatalog.toPath(), this.serializeDocument(document));
-    return effectiveCatalog;
+    File effectiveCatalog = Files.createTempFile(parent,
+        "niem-api-tmp-validation-effective-", ".xml").toFile();
+    try {
+      Files.write(effectiveCatalog.toPath(), this.serializeDocument(document));
+      return effectiveCatalog;
+    }
+    catch (Exception exception) {
+      FileUtils.deleteTempFileQuietly(effectiveCatalog.toPath());
+      throw exception;
+    }
   }
 
   /**

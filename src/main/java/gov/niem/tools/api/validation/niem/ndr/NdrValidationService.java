@@ -376,12 +376,7 @@ public class NdrValidationService {
     }
     finally {
       if (generatedCatalog && effectiveCatalog != null) {
-        try {
-          Files.deleteIfExists(effectiveCatalog.toPath());
-        }
-        catch (IOException exception) {
-          log.warn("Unable to delete generated NDR XML Catalog {}", effectiveCatalog, exception);
-        }
+        FileUtils.deleteTempFileQuietly(effectiveCatalog.toPath());
       }
     }
   }

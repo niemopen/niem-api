@@ -904,18 +904,16 @@ public class NdrValidationService {
   private void getLocation(TestResult result, String location, Document document, XPath xpath)
       throws XPathExpressionException {
 
-    String expression = location
-        .replaceFirst("^ *location=\"", "")
-        .replace("\">", "");
+    String expression = this.extractLocationExpression(location);
+    if (expression == null || expression.isBlank()) {
+      return;
+    }
 
-    // TODO: Fix URI awareness
-    expression = expression
-        // NDR-5.0-Schematron-style expression fix
-        .replaceAll(" and namespace-uri\\(\\)='http:\\/\\/www.w3.org\\/2001\\/XMLSchema'", "")
-
-        // NDR-6.0-Schematron-style expression fix
-        .replaceAll("\\[namespace-uri\\(\\)='http:\\/\\/www.w3.org\\/2001\\/XMLSchema", "")
-        .replaceAll("\\*:", "*[local-name()='");
+    // Java's XPath implementation does not support the XPath 2.0 *:local-name test emitted by
+    // some Schematron artifacts. Preserve any namespace-uri predicate instead of stripping it:
+    // namespace URIs are opaque values and may legitimately contain URI punctuation.
+    expression = expression.replaceAll("\\*:([A-Za-z_][A-Za-z0-9_.-]*)",
+        "*[local-name()='$1']");
 
     log.debug("Input file: " + result.location);
     log.debug("Schematron location: " + location.trim());
@@ -949,6 +947,33 @@ public class NdrValidationService {
       log.info(result.entityCategory + " - " + result.entity);
 
     }
+  }
+
+  /**
+   * Extracts and XML-decodes the SVRL location attribute without interpreting URI punctuation as
+   * regular-expression syntax.
+   *
+   * @param line serialized SVRL location attribute
+   * @return XPath location expression, or null when the attribute is absent
+   */
+  private String extractLocationExpression(String line) {
+    Matcher matcher = Pattern.compile("\\blocation\\s*=\\s*([\\\"'])(.*?)\\1")
+        .matcher(line == null ? "" : line);
+    if (!matcher.find()) {
+      return null;
+    }
+    return this.decodeXmlAttribute(matcher.group(2)).trim();
+  }
+
+  /**
+   * Decodes the five XML attribute entities used in SVRL location expressions.
+   */
+  private String decodeXmlAttribute(String value) {
+    return value.replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">");
   }
 
   /**

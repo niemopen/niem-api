@@ -353,6 +353,62 @@ public class NdrValidationResultTest {
   }
 
   /**
+   * Preserves namespace predicates whose URI contains path punctuation while resolving an entity.
+   */
+  @org.junit.jupiter.api.Test
+  public void resolvesUriAwareSvrlLocation() throws Exception {
+    Path schema = tempDir.resolve("uri-location.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " targetNamespace=\"urn:example/path\"><xs:element name=\"Root\"/></xs:schema>");
+    Path svrl = tempDir.resolve("uri-location-results.xml");
+    Files.writeString(svrl, String.join("\n",
+        "   <svrl:active-pattern ",
+        "   id=\"rule_uri\"",
+        "   name=\"URI location rule\"",
+        "   <svrl:failed-assert>",
+        "      location=\"/*:schema[namespace-uri()='http://www.w3.org/2001/XMLSchema'][1]"
+            + "/*:element[namespace-uri()='http://www.w3.org/2001/XMLSchema'][1]\">",
+        "      <svrl:text>URI location finding</svrl:text>",
+        "</svrl:failed-assert>",
+        "</svrl:schematron-output>"));
+
+    List<Test> tests = this.processResults(svrl, schema, "5.0-ref");
+
+    assertEquals(1, tests.size());
+    assertEquals("xs:element", tests.get(0).results.get(0).entityCategory);
+    assertEquals("Root", tests.get(0).results.get(0).entity);
+  }
+
+  /**
+   * Decodes XML entities in a URI namespace predicate before evaluating the location XPath.
+   */
+  @org.junit.jupiter.api.Test
+  public void decodesXmlEntitiesInSvrlLocation() throws Exception {
+    Path schema = tempDir.resolve("entity-location.xsd");
+    Files.writeString(schema, "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+        + " xmlns:custom=\"urn:example?part=one&amp;part=two\""
+        + " targetNamespace=\"urn:example?part=one&amp;part=two\"><custom:Root"
+        + " name=\"Root\"/></xs:schema>");
+    Path svrl = tempDir.resolve("entity-location-results.xml");
+    Files.writeString(svrl, String.join("\n",
+        "   <svrl:active-pattern ",
+        "   id=\"rule_entity\"",
+        "   name=\"Entity location rule\"",
+        "   <svrl:failed-assert>",
+        "      location=\"/*:schema[1]/*:Root[namespace-uri()='urn:example?part=one"
+            + "&amp;part=two'][1]\">",
+        "      <svrl:text>Entity location finding</svrl:text>",
+        "</svrl:failed-assert>",
+        "</svrl:schematron-output>"));
+
+    List<Test> tests = this.processResults(svrl, schema, "5.0-ref");
+
+    assertEquals(1, tests.size());
+    assertEquals("custom:Root", tests.get(0).results.get(0).entityCategory);
+    assertEquals("Root", tests.get(0).results.get(0).entity);
+  }
+
+  /**
    * Preserves native NDR 6.0 rule identifiers without a legacy mapping.
    */
   @org.junit.jupiter.api.Test
